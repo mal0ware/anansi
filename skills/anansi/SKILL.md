@@ -24,6 +24,7 @@ The first run downloads yt-dlp into `~/.cache/anansi/bin` (a few seconds). Trans
 |---|---|
 | Transcripts for links | `fetch <urls or any text containing them>` |
 | Transcripts from a file of links | `fetch --file links.txt` |
+| Transcripts for every YouTube tab the user has open ("my tabs") | `fetch --from-browser` (or `--from-browser opera-gx`/`chrome`/`brave`/`edge`/`opera`/`vivaldi`); also works with `download` |
 | Save them as named files for the user | `fetch <urls> --out <folder>` |
 | Put everything on the user's clipboard | `fetch <urls> --clipboard` |
 | Find videos on a topic | `search "<query>" -n 5` |

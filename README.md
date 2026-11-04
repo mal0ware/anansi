@@ -129,6 +129,7 @@ The engine is an ordinary command-line tool:
 git clone https://github.com/mal0ware/anansi.git && cd anansi
 ./anansi fetch "https://youtu.be/jNQXAC9IVRw" --clipboard   # transcripts → clipboard
 ./anansi fetch --file links.txt --out transcripts/           # one .txt per video
+./anansi fetch --from-browser                                # every YouTube tab open in your browser
 ./anansi search "rust borrow checker" -n 5
 ./anansi download "https://youtu.be/jNQXAC9IVRw" --audio
 ./anansi web                 # browser UI; `./anansi web install` runs it at login (macOS)

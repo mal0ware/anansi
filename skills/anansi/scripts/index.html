@@ -87,6 +87,7 @@
   <div class="row">
     <button class="primary" id="go">Get transcripts<kbd>⌘↵</kbd></button>
     <button id="pasteGo" title="Read links from your clipboard and fetch">Paste from clipboard &amp; go</button>
+    <button id="tabsGo" title="Fetch every YouTube video open in your browser's tabs">Grab my YouTube tabs</button>
     <span class="spacer"></span>
     <label class="check"><input type="checkbox" id="autocopy"> Auto-copy all when done</label>
   </div>
@@ -155,6 +156,17 @@ async function submit(text, refresh = false) {
 async function pasteGo() {
   try { await submit(await navigator.clipboard.readText()); }
   catch { $("input").focus(); toast("Clipboard blocked — press ⌘V in the box instead."); }
+}
+
+async function tabsGo() {
+  let res;
+  try { res = await api("/api/tabs", {}); }
+  catch (e) {
+    return toast(e.message === "404" ? "No browser session found (Opera GX, Chrome, Brave, Edge…)."
+                                     : "Can't reach the anansi server — is it still running?");
+  }
+  if (!res.ids.length) return toast(`No YouTube tabs open in ${res.browser}.`);
+  submit(res.ids.map((i) => `v=${i}`).join(" "));
 }
 
 const transcriptOf = (v) => (v && v.status === "done" ? v.document : "");
@@ -293,6 +305,7 @@ $("list").addEventListener("click", (e) => {
 
 $("go").onclick = () => submit($("input").value);
 $("pasteGo").onclick = pasteGo;
+$("tabsGo").onclick = tabsGo;
 $("copyAll").onclick = () => { const d = allDocs(); copy(d.join("\n"), `${d.length} transcript${d.length > 1 ? "s" : ""}`); };
 $("saveAll").onclick = () => saveText(`anansi-${new Date().toISOString().slice(0, 10)}.txt`, allDocs().join("\n"));
 $("dlAllVideo").onclick = () => ids.forEach((i) => download(i, "video"));
@@ -304,8 +317,10 @@ $("input").addEventListener("keydown", (e) => {
 $("input").addEventListener("paste", () => setTimeout(() => submit($("input").value), 0));
 
 // ?q=<text with links> — lets a Shortcut / bookmarklet open the page pre-loaded.
-const q = new URLSearchParams(location.search).get("q");
-if (q) { history.replaceState(null, "", "/"); submit(q); } else { poll(); }
+// ?tabs — grab every open YouTube tab straight away (bookmark /?tabs for one click).
+const params = new URLSearchParams(location.search), q = params.get("q");
+if (q || params.has("tabs")) history.replaceState(null, "", "/");
+if (q) submit(q); else if (params.has("tabs")) { poll(); tabsGo(); } else poll();
 $("input").focus();
 </script>
 </body>

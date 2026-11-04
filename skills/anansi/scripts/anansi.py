@@ -5,6 +5,7 @@ Standard library only. Every YouTube call goes through yt-dlp, which is
 downloaded into ~/.cache/anansi/bin on first use (a yt-dlp on PATH wins).
 
   anansi fetch <links or any text containing them>   transcript documents
+  anansi fetch --from-browser [opera-gx|chrome|...]  ...of every YouTube tab you have open
   anansi search "<query>" [-n 5]                     find videos
   anansi download <links> [--audio] [--out DIR]      mp4 / m4a files
   anansi web [--port N] [--no-open]                  local browser UI
@@ -27,6 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import browsers  # noqa: E402
 import server as core  # noqa: E402
 
 LABEL = "com.anansi.web"
@@ -44,12 +46,16 @@ def ytdlp() -> str:
 
 # ─── Input & output helpers ─────────────────────────────────────────────────
 
-def gather_text(args: list[str], file: str | None) -> str:
-    """Links come from arguments, a file, or piped stdin, in that order."""
+def gather_text(args: list[str], file: str | None, browser: str | None = None) -> str:
+    """Links come from arguments, a file, open browser tabs, or piped stdin."""
     parts = list(args)
     if file:
         parts.append(Path(file).read_text(encoding="utf-8", errors="replace"))
-    if not parts and not sys.stdin.isatty():
+    if browser:
+        name, urls = browsers.open_tab_urls(browser)
+        err(f"anansi: {len(core.extract_video_ids(' '.join(urls)))} YouTube tab(s) open in {name}")
+        parts += urls
+    if not parts and not browser and not sys.stdin.isatty():
         parts.append(sys.stdin.read())
     return "\n".join(parts)
 
@@ -115,9 +121,9 @@ def fetch_one(yt: str, vid: str, refresh: bool) -> dict:
 
 
 def cmd_fetch(a) -> int:
-    ids = core.extract_video_ids(gather_text(a.links, a.file))
+    ids = core.extract_video_ids(gather_text(a.links, a.file, a.from_browser))
     if not ids:
-        err("no YouTube links found (pass URLs, --file FILE, or pipe text in)")
+        err("no YouTube links found (pass URLs, --file FILE, --from-browser, or pipe text in)")
         return 2
     yt = ytdlp()
     err(f"anansi: fetching {len(ids)} video(s)…")
@@ -184,7 +190,7 @@ def cmd_search(a) -> int:
 # ─── download ───────────────────────────────────────────────────────────────
 
 def cmd_download(a) -> int:
-    ids = core.extract_video_ids(gather_text(a.links, a.file))
+    ids = core.extract_video_ids(gather_text(a.links, a.file, a.from_browser))
     if not ids:
         err("no YouTube links found")
         return 2
@@ -272,6 +278,13 @@ def cmd_doctor(a) -> int:
 
 # ─── main ───────────────────────────────────────────────────────────────────
 
+def add_browser_arg(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--from-browser", nargs="?", const="auto", metavar="BROWSER",
+                   choices=["auto", *browsers.BROWSERS],
+                   help="take the YouTube tabs open in a browser (default: the one used most "
+                        f"recently; one of {', '.join(browsers.BROWSERS)})")
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="anansi", description="YouTube links in, transcripts, video and audio out.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -279,6 +292,7 @@ def build_parser() -> argparse.ArgumentParser:
     f = sub.add_parser("fetch", help="fetch transcript documents (metadata header + timestamped transcript)")
     f.add_argument("links", nargs="*", help="URLs or any text containing YouTube links")
     f.add_argument("--file", help="read links from a file")
+    add_browser_arg(f)
     f.add_argument("--out", help="also write '<title> [id].txt' files into this folder")
     f.add_argument("--stdout", action="store_true", help="print the full documents instead of a summary")
     f.add_argument("--json", action="store_true", help="print a JSON summary (paths, titles, status)")
@@ -295,6 +309,7 @@ def build_parser() -> argparse.ArgumentParser:
     d = sub.add_parser("download", help="download video (mp4) or audio (m4a)")
     d.add_argument("links", nargs="*")
     d.add_argument("--file", help="read links from a file")
+    add_browser_arg(d)
     d.add_argument("--audio", action="store_true", help="audio only (m4a, no ffmpeg needed)")
     d.add_argument("--out", default=str(Path.home() / "Downloads"), help="folder (default ~/Downloads)")
     d.set_defaults(func=cmd_download)
@@ -316,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
     try:
         return a.func(a)
-    except RuntimeError as e:  # e.g. yt-dlp bootstrap failed
+    except (RuntimeError, LookupError) as e:  # yt-dlp bootstrap failed, no browser session
         err(f"error: {e}")
         return 1
     except KeyboardInterrupt:
