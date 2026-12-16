@@ -9,15 +9,23 @@ on:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.12"]
+        include:
+          # The README promises 3.9+; check the oldest one on one OS.
+          - os: ubuntu-latest
+            python-version: "3.9"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Unit tests
+          python-version: ${{ matrix.python-version }}
+      # Unit tests plus the offline fixture tests (tests/fixtures). yt-dlp is
+      # faked from the fixtures; any real network call or subprocess fails.
+      - name: Tests
         run: python -m unittest discover -s tests -v
       - name: CLI smoke test
         run: python skills/anansi/scripts/anansi.py --help
