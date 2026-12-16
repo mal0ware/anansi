@@ -67,7 +67,8 @@ def parse_json3_cues(doc: dict) -> list[tuple[float, str]]:
         if not isinstance(segs, list) or not isinstance(start, (int, float)):
             continue
         raw = "".join(s.get("utf8", "") for s in segs if isinstance(s.get("utf8"), str))
-        text = re.sub(r" {2,}", " ", re.sub(r"[\r\n\t]", " ", raw)).strip(" ")
+        # \s is Unicode-aware: hand-made captions pad with non-breaking spaces.
+        text = re.sub(r"\s+", " ", raw).strip()
         if not text or (cues and cues[-1][1] == text):
             continue
         cues.append((start / 1000.0, text))
