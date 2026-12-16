@@ -44,6 +44,9 @@ FORMAT_AUDIO = "bestaudio[ext=m4a]/bestaudio"  # no ffmpeg needed
 
 ID_RE = re.compile(r"(?:v=|youtu\.be/|/embed/|/shorts/|/live/)([A-Za-z0-9_-]{11})")
 VALID_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+# Original English tracks only: "en.*" also matches dozens of
+# auto-translations (en-de, ...), each a request that can 429.
+SUB_LANGS = ("en", "en-orig", "en-US", "en-GB")
 PROGRESS_RE = re.compile(r"^PROG\s+([\d.]+)%")
 DIV = "=" * 80
 
@@ -279,9 +282,7 @@ def fetch_document(ytdlp: str, vid: str) -> str:
         cmd = [ytdlp, f"https://www.youtube.com/watch?v={vid}",
                "--no-playlist", "--no-progress", "--no-warnings", "--skip-download",
                "--write-info-json", "--write-subs", "--write-auto-subs",
-               # Original English tracks only: "en.*" also matches dozens of
-               # auto-translations (en-de, ...), each a request that can 429.
-               "--sub-langs", "en,en-orig,en-US,en-GB", "--sub-format", "json3",
+               "--sub-langs", ",".join(SUB_LANGS), "--sub-format", "json3",
                # A failed subtitle fetch must not cost us the metadata.
                "--ignore-errors",
                "--paths", str(workdir), "--output", "%(id)s.%(ext)s"]
@@ -293,9 +294,16 @@ def fetch_document(ytdlp: str, vid: str) -> str:
         if not info_path.is_file():
             raise RuntimeError(classify_stderr(r.stderr))
         info = json.loads(info_path.read_text(encoding="utf-8"))
-        subs = sorted(workdir.glob(f"{vid}.*.json3"),
-                      key=lambda p: (p.name != f"{vid}.en.json3",
-                                     p.name != f"{vid}.en-orig.json3", p.name))
+        # Human captions (info["subtitles"]) beat YouTube's speech recognition
+        # (info["automatic_captions"]): a manual en-GB track must win over
+        # the ASR "en" track that is written next to it.
+        manual = info.get("subtitles") if isinstance(info.get("subtitles"), dict) else {}
+
+        def rank(p: Path):
+            lang = p.name[len(vid) + 1:-len(".json3")]
+            order = SUB_LANGS.index(lang) if lang in SUB_LANGS else len(SUB_LANGS)
+            return (lang not in manual, order, p.name)
+        subs = sorted(workdir.glob(f"{vid}.*.json3"), key=rank)
         text = ""
         if subs:
             try:
