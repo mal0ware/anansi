@@ -155,7 +155,8 @@ def parse_header(document: str) -> dict:
     head = document.split(DIV + "\n\n", 1)[0]
     fields = {}
     for key in ("TITLE", "CHANNEL", "DATE", "DURATION"):
-        m = re.search(rf"^{key}:\s+(.*)$", head, re.M)
+        # [ \t]* not \s+: an empty field must not swallow the next line.
+        m = re.search(rf"^{key}:[ \t]*(.*)$", head, re.M)
         fields[key.lower()] = m.group(1) if m else ""
     fields["has_transcript"] = not document.rstrip("\n").endswith("(no transcript available)")
     return fields
