@@ -1,0 +1,18 @@
+{
+  "id": "FrenchOnly1",
+  "title": "Le pain au levain",
+  "channel": "Boulangerie Test",
+  "uploader": "Boulangerie Test",
+  "upload_date": "20220607",
+  "duration": 600,
+  "view_count": 700,
+  "like_count": 20,
+  "tags": [],
+  "description": "Sous-titres en français uniquement.",
+  "subtitles": {
+    "fr": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=FrenchOnly1&lang=fr&fmt=json3", "name": "French"}]
+  },
+  "automatic_captions": {},
+  "webpage_url": "https://www.youtube.com/watch?v=FrenchOnly1",
+  "_type": "video"
+}

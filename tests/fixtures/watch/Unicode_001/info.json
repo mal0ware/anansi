@@ -1,0 +1,24 @@
+{
+  "id": "Unicode_001",
+  "title": "日本語のタイトル 🎉 / Ünïcödé: test?",
+  "fulltitle": "日本語のタイトル 🎉 / Ünïcödé: test?",
+  "description": "Ça marche ✓\nمرحبا بالعالم\n👨‍👩‍👧 family emoji (ZWJ)\n“curly quotes” and ‘single’ — plus an em dash",
+  "channel": "チャンネル名 ✨",
+  "uploader": "チャンネル名 ✨",
+  "upload_date": "20261201",
+  "duration": 3725,
+  "view_count": 1234567,
+  "like_count": 89012,
+  "tags": ["日本語", "café", "🎉"],
+  "chapters": [
+    {"start_time": 0.0, "end_time": 3600.0, "title": "はじめに"},
+    {"start_time": 3600.0, "end_time": 3725.0, "title": "Fín ✓"}
+  ],
+  "subtitles": {
+    "en": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=Unicode_001&lang=en&fmt=json3", "name": "English"}],
+    "ja": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=Unicode_001&lang=ja&fmt=json3", "name": "Japanese"}]
+  },
+  "automatic_captions": {},
+  "webpage_url": "https://www.youtube.com/watch?v=Unicode_001",
+  "_type": "video"
+}

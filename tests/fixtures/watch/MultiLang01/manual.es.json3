@@ -1,0 +1,4 @@
+{"wireMagic": "pb3", "pens": [{}], "wsWinStyles": [{}], "wpWinPositions": [{}], "events": [
+  {"tStartMs": 500, "dDurationMs": 4000, "segs": [{"utf8": "Empieza con una hoja cuadrada."}]},
+  {"tStartMs": 4500, "dDurationMs": 6000, "segs": [{"utf8": "Dóblala de esquina a esquina, dos veces."}]}
+]}

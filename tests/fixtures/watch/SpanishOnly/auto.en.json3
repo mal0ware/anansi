@@ -1,0 +1,5 @@
+{"wireMagic": "pb3", "pens": [{}], "wsWinStyles": [{}], "wpWinPositions": [{}], "events": [
+  {"tStartMs": 0, "dDurationMs": 9000, "id": 1, "wpWinPosId": 1, "wsWinStyleId": 1},
+  {"tStartMs": 0, "dDurationMs": 4000, "wWinId": 1, "segs": [{"utf8": "peel the potatoes and cut them thin"}]},
+  {"tStartMs": 4000, "dDurationMs": 5000, "wWinId": 1, "segs": [{"utf8": "with onion always"}]}
+]}

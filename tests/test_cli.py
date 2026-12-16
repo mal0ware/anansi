@@ -11,7 +11,12 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "anansi" / "scripts"))
+import netguard  # noqa: E402
+
+netguard.install()  # any real network or subprocess call fails the test
+
 import anansi  # noqa: E402
 import server as core  # noqa: E402
 

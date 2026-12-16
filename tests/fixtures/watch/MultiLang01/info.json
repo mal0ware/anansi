@@ -1,0 +1,25 @@
+{
+  "id": "MultiLang01",
+  "title": "Three ways to fold a paper crane",
+  "channel": "Fixture Origami",
+  "uploader": "Fixture Origami",
+  "upload_date": "20240102",
+  "duration": 20,
+  "view_count": 15000,
+  "like_count": null,
+  "tags": ["origami"],
+  "chapters": [],
+  "description": "",
+  "subtitles": {
+    "en": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=MultiLang01&lang=en&fmt=json3", "name": "English"}],
+    "es": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=MultiLang01&lang=es&fmt=json3", "name": "Spanish"}],
+    "ja": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=MultiLang01&lang=ja&fmt=json3", "name": "Japanese"}]
+  },
+  "automatic_captions": {
+    "en-orig": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=MultiLang01&lang=en&kind=asr&fmt=json3", "name": "English (Original)"}],
+    "en": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=MultiLang01&lang=en&kind=asr&fmt=json3", "name": "English"}],
+    "es": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=MultiLang01&lang=en&kind=asr&tlang=es&fmt=json3", "name": "Spanish"}]
+  },
+  "webpage_url": "https://www.youtube.com/watch?v=MultiLang01",
+  "_type": "video"
+}

@@ -1,0 +1,5 @@
+{"wireMagic": "pb3", "pens": [{}], "wsWinStyles": [{}], "wpWinPositions": [{}], "events": [
+  {"tStartMs": 500, "dDurationMs": 4000, "segs": [{"utf8": "Start with a square sheet."}]},
+  {"tStartMs": 4500, "dDurationMs": 6000, "segs": [{"utf8": "Fold it corner to corner, twice."}]},
+  {"tStartMs": 10500, "dDurationMs": 9000, "segs": [{"utf8": "- Like this?\n- Exactly like that."}]}
+]}

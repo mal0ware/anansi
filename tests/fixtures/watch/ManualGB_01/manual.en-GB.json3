@@ -1,0 +1,11 @@
+{
+  "wireMagic": "pb3",
+  "pens": [{}],
+  "wsWinStyles": [{}],
+  "wpWinPositions": [{}],
+  "events": [
+    {"tStartMs": 1200, "dDurationMs": 3100, "segs": [{"utf8": "Right, so here's the thing:\nwarm the pot first."}]},
+    {"tStartMs": 4300, "dDurationMs": 4200, "segs": [{"utf8": "Then the water, just off the boil."}]},
+    {"tStartMs": 8500, "dDurationMs": 5000, "segs": [{"utf8": "Milk goes in last. Always."}]}
+  ]
+}

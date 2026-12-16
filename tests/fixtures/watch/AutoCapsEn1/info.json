@@ -1,0 +1,46 @@
+{
+  "id": "AutoCapsEn1",
+  "title": "Rust lifetimes explained",
+  "fulltitle": "Rust lifetimes explained",
+  "description": "A short tour of the borrow checker.\n\n0:00 Intro\n0:30 Lifetimes",
+  "channel_id": "UCfixtureChannel00000001",
+  "channel": "Fixture Rustacean",
+  "channel_url": "https://www.youtube.com/channel/UCfixtureChannel00000001",
+  "channel_follower_count": 1200,
+  "uploader": "Fixture Rustacean",
+  "uploader_id": "@fixturerustacean",
+  "upload_date": "20260805",
+  "timestamp": 1786000000,
+  "duration": 92,
+  "duration_string": "1:32",
+  "view_count": 4821,
+  "like_count": 310,
+  "comment_count": 12,
+  "age_limit": 0,
+  "availability": "public",
+  "live_status": "not_live",
+  "categories": ["Education"],
+  "tags": ["rust", "borrow checker", "lifetimes"],
+  "chapters": [
+    {"start_time": 0.0, "end_time": 30.0, "title": "Intro"},
+    {"start_time": 30.0, "end_time": 92.0, "title": "Lifetimes"}
+  ],
+  "subtitles": {},
+  "automatic_captions": {
+    "en-orig": [
+      {"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=AutoCapsEn1&lang=en&kind=asr&fmt=json3", "name": "English (Original)"},
+      {"ext": "vtt", "url": "https://www.youtube.com/api/timedtext?v=AutoCapsEn1&lang=en&kind=asr&fmt=vtt", "name": "English (Original)"}
+    ],
+    "en": [
+      {"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=AutoCapsEn1&lang=en&kind=asr&fmt=json3", "name": "English"},
+      {"ext": "vtt", "url": "https://www.youtube.com/api/timedtext?v=AutoCapsEn1&lang=en&kind=asr&fmt=vtt", "name": "English"}
+    ],
+    "de": [
+      {"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=AutoCapsEn1&lang=en&kind=asr&tlang=de&fmt=json3", "name": "German"}
+    ]
+  },
+  "webpage_url": "https://www.youtube.com/watch?v=AutoCapsEn1",
+  "extractor": "youtube",
+  "extractor_key": "Youtube",
+  "_type": "video"
+}

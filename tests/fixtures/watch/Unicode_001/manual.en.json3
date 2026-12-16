@@ -1,0 +1,14 @@
+{
+  "wireMagic": "pb3",
+  "pens": [{}, {"bAttr": 1}],
+  "wsWinStyles": [{}],
+  "wpWinPositions": [{}, {"apPoint": 1, "ahHorPos": 50, "avVerPos": 10}],
+  "events": [
+    {"tStartMs": 0, "dDurationMs": 3000, "segs": [{"utf8": "Café, naïve, façade — “quoted” and ‘single’."}]},
+    {"tStartMs": 3000, "dDurationMs": 2000, "segs": [{"utf8": " "}]},
+    {"tStartMs": 5000, "dDurationMs": 4000, "segs": [{"utf8": "  He says: "}, {"utf8": "日本語も話します。", "pPenId": 1}]},
+    {"tStartMs": 9000, "dDurationMs": 4000, "wpWinPosId": 1, "segs": [{"utf8": "مرحبا بالعالم\nemoji 🎉🔥 and a family 👨‍👩‍👧"}]},
+    {"tStartMs": 13000, "dDurationMs": 4000, "segs": [{"utf8": "combining é vs precomposed é\tafter a tab"}]},
+    {"tStartMs": 3600000, "dDurationMs": 5000, "segs": [{"utf8": "♪ Fín ♪"}]}
+  ]
+}

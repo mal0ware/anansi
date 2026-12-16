@@ -1,0 +1,22 @@
+{
+  "id": "SpanishOnly",
+  "title": "Receta de tortilla de patatas",
+  "channel": "Cocina de Prueba",
+  "uploader": "Cocina de Prueba",
+  "upload_date": "20231120",
+  "duration": 9,
+  "view_count": 52000,
+  "like_count": 1800,
+  "tags": ["receta", "tortilla"],
+  "description": "La receta de mi abuela.",
+  "subtitles": {
+    "es": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=SpanishOnly&lang=es&fmt=json3", "name": "Spanish"}]
+  },
+  "automatic_captions": {
+    "es-orig": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=SpanishOnly&lang=es&kind=asr&fmt=json3", "name": "Spanish (Original)"}],
+    "es": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=SpanishOnly&lang=es&kind=asr&fmt=json3", "name": "Spanish"}],
+    "en": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=SpanishOnly&lang=es&kind=asr&tlang=en&fmt=json3", "name": "English"}]
+  },
+  "webpage_url": "https://www.youtube.com/watch?v=SpanishOnly",
+  "_type": "video"
+}

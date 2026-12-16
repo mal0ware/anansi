@@ -1,0 +1,51 @@
+{
+  "wireMagic": "pb3",
+  "pens": [{}],
+  "wsWinStyles": [{}, {"mhModeHint": 2, "juJustifCode": 0, "sdScrollDir": 3}],
+  "wpWinPositions": [{}, {"apPoint": 6, "ahHorPos": 20, "avVerPos": 100, "rcRows": 2, "ccCols": 40}],
+  "events": [
+    {"tStartMs": 0, "dDurationMs": 92000, "id": 1, "wpWinPosId": 1, "wsWinStyleId": 1},
+    {"tStartMs": 320, "dDurationMs": 4560, "wWinId": 1, "segs": [
+      {"utf8": "hey", "acAsrConf": 0}, {"utf8": " everyone", "tOffsetMs": 240, "acAsrConf": 0},
+      {"utf8": " welcome", "tOffsetMs": 720, "acAsrConf": 0}, {"utf8": " back", "tOffsetMs": 1040, "acAsrConf": 0}]},
+    {"tStartMs": 2870, "dDurationMs": 2010, "wWinId": 1, "aAppend": 1, "segs": [{"utf8": "\n"}]},
+    {"tStartMs": 2880, "dDurationMs": 4800, "wWinId": 1, "segs": [
+      {"utf8": "today", "acAsrConf": 0}, {"utf8": " we're", "tOffsetMs": 400, "acAsrConf": 0},
+      {"utf8": " looking", "tOffsetMs": 640, "acAsrConf": 0}, {"utf8": " at", "tOffsetMs": 960, "acAsrConf": 0},
+      {"utf8": " the", "tOffsetMs": 1080, "acAsrConf": 0}, {"utf8": " borrow", "tOffsetMs": 1240, "acAsrConf": 0},
+      {"utf8": " checker", "tOffsetMs": 1600, "acAsrConf": 0}]},
+    {"tStartMs": 4870, "dDurationMs": 2810, "wWinId": 1, "aAppend": 1, "segs": [{"utf8": "\n"}]},
+    {"tStartMs": 4880, "dDurationMs": 7000, "wWinId": 1, "segs": [{"utf8": "[Music]"}]},
+    {"tStartMs": 12400, "dDurationMs": 7700, "wWinId": 1, "segs": [
+      {"utf8": "it's", "acAsrConf": 0}, {"utf8": " the", "tOffsetMs": 200, "acAsrConf": 0},
+      {"utf8": " part", "tOffsetMs": 360, "acAsrConf": 0}, {"utf8": " of", "tOffsetMs": 560, "acAsrConf": 0},
+      {"utf8": " the", "tOffsetMs": 640, "acAsrConf": 0}, {"utf8": " compiler", "tOffsetMs": 800, "acAsrConf": 0},
+      {"utf8": " that", "tOffsetMs": 1320, "acAsrConf": 0}]},
+    {"tStartMs": 20090, "dDurationMs": 10, "wWinId": 1, "aAppend": 1, "segs": [{"utf8": "\n"}]},
+    {"tStartMs": 20100, "dDurationMs": 10900, "wWinId": 1, "segs": [
+      {"utf8": "checks", "acAsrConf": 0}, {"utf8": " every", "tOffsetMs": 440, "acAsrConf": 0},
+      {"utf8": " reference", "tOffsetMs": 720, "acAsrConf": 0}, {"utf8": " you", "tOffsetMs": 1200, "acAsrConf": 0},
+      {"utf8": " hand", "tOffsetMs": 1360, "acAsrConf": 0}, {"utf8": " out", "tOffsetMs": 1560, "acAsrConf": 0}]},
+    {"tStartMs": 31000, "dDurationMs": 7500, "wWinId": 1, "segs": [
+      {"utf8": "so", "acAsrConf": 0}, {"utf8": " let's", "tOffsetMs": 160, "acAsrConf": 0},
+      {"utf8": " talk", "tOffsetMs": 400, "acAsrConf": 0}, {"utf8": " about", "tOffsetMs": 640, "acAsrConf": 0},
+      {"utf8": " lifetimes", "tOffsetMs": 880, "acAsrConf": 0}]},
+    {"tStartMs": 38490, "dDurationMs": 10, "wWinId": 1, "aAppend": 1, "segs": [{"utf8": "\n"}]},
+    {"tStartMs": 38500, "dDurationMs": 11700, "wWinId": 1, "segs": [
+      {"utf8": "a", "acAsrConf": 0}, {"utf8": " lifetime", "tOffsetMs": 120, "acAsrConf": 0},
+      {"utf8": " is", "tOffsetMs": 560, "acAsrConf": 0}, {"utf8": " how", "tOffsetMs": 680, "acAsrConf": 0},
+      {"utf8": " long", "tOffsetMs": 840, "acAsrConf": 0}, {"utf8": " a", "tOffsetMs": 1080, "acAsrConf": 0},
+      {"utf8": " reference", "tOffsetMs": 1160, "acAsrConf": 0}, {"utf8": " stays", "tOffsetMs": 1560, "acAsrConf": 0},
+      {"utf8": " valid", "tOffsetMs": 1880, "acAsrConf": 0}]},
+    {"tStartMs": 50200, "dDurationMs": 27700, "wWinId": 1, "segs": [
+      {"utf8": "and", "acAsrConf": 0}, {"utf8": " a", "tOffsetMs": 160, "acAsrConf": 0},
+      {"utf8": " reference", "tOffsetMs": 240, "acAsrConf": 0}, {"utf8": " can't", "tOffsetMs": 640, "acAsrConf": 0},
+      {"utf8": " outlive", "tOffsetMs": 920, "acAsrConf": 0}, {"utf8": " its", "tOffsetMs": 1320, "acAsrConf": 0},
+      {"utf8": " data", "tOffsetMs": 1480, "acAsrConf": 0}]},
+    {"tStartMs": 77900, "dDurationMs": 14100, "wWinId": 1, "segs": [
+      {"utf8": "that's", "acAsrConf": 0}, {"utf8": " it", "tOffsetMs": 240, "acAsrConf": 0},
+      {"utf8": " for", "tOffsetMs": 360, "acAsrConf": 0}, {"utf8": " today", "tOffsetMs": 480, "acAsrConf": 0},
+      {"utf8": " thanks", "tOffsetMs": 920, "acAsrConf": 0}, {"utf8": " for", "tOffsetMs": 1160, "acAsrConf": 0},
+      {"utf8": " watching", "tOffsetMs": 1280, "acAsrConf": 0}]}
+  ]
+}

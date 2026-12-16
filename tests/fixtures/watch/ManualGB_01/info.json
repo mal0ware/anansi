@@ -1,0 +1,34 @@
+{
+  "id": "ManualGB_01",
+  "title": "Making a proper cup of tea",
+  "fulltitle": "Making a proper cup of tea",
+  "description": "Hand-subtitled in British English.",
+  "channel_id": "UCfixtureChannel00000002",
+  "channel": "Fixture Kitchen",
+  "uploader": "Fixture Kitchen",
+  "upload_date": "20250311",
+  "duration": 14,
+  "view_count": 980,
+  "like_count": 41,
+  "availability": "public",
+  "live_status": "not_live",
+  "tags": [],
+  "chapters": null,
+  "subtitles": {
+    "en-GB": [
+      {"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=ManualGB_01&lang=en-GB&fmt=json3", "name": "English (United Kingdom)"},
+      {"ext": "srv3", "url": "https://www.youtube.com/api/timedtext?v=ManualGB_01&lang=en-GB&fmt=srv3", "name": "English (United Kingdom)"},
+      {"ext": "vtt", "url": "https://www.youtube.com/api/timedtext?v=ManualGB_01&lang=en-GB&fmt=vtt", "name": "English (United Kingdom)"}
+    ]
+  },
+  "automatic_captions": {
+    "en-orig": [
+      {"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=ManualGB_01&lang=en&kind=asr&fmt=json3", "name": "English (Original)"}
+    ],
+    "en": [
+      {"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=ManualGB_01&lang=en&kind=asr&fmt=json3", "name": "English"}
+    ]
+  },
+  "webpage_url": "https://www.youtube.com/watch?v=ManualGB_01",
+  "_type": "video"
+}

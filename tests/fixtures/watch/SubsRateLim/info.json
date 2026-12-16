@@ -1,0 +1,19 @@
+{
+  "id": "SubsRateLim",
+  "title": "A talk whose captions were throttled",
+  "channel": "Fixture Conference",
+  "uploader": "Fixture Conference",
+  "upload_date": "20260101",
+  "duration": 2710,
+  "view_count": 333,
+  "like_count": 9,
+  "tags": [],
+  "description": "Captions exist, but the subtitle request got a 429.",
+  "subtitles": {},
+  "automatic_captions": {
+    "en-orig": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=SubsRateLim&lang=en&kind=asr&fmt=json3", "name": "English (Original)"}],
+    "en": [{"ext": "json3", "url": "https://www.youtube.com/api/timedtext?v=SubsRateLim&lang=en&kind=asr&fmt=json3", "name": "English"}]
+  },
+  "webpage_url": "https://www.youtube.com/watch?v=SubsRateLim",
+  "_type": "video"
+}

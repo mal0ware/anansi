@@ -1,0 +1,23 @@
+{
+  "wireMagic": "pb3",
+  "pens": [{}],
+  "wsWinStyles": [{}, {"mhModeHint": 2, "juJustifCode": 0, "sdScrollDir": 3}],
+  "wpWinPositions": [{}, {"apPoint": 6, "ahHorPos": 20, "avVerPos": 100, "rcRows": 2, "ccCols": 40}],
+  "events": [
+    {"tStartMs": 0, "dDurationMs": 14000, "id": 1, "wpWinPosId": 1, "wsWinStyleId": 1},
+    {"tStartMs": 1200, "dDurationMs": 3100, "wWinId": 1, "segs": [
+      {"utf8": "right", "acAsrConf": 0}, {"utf8": " so", "tOffsetMs": 300, "acAsrConf": 0},
+      {"utf8": " here's", "tOffsetMs": 500, "acAsrConf": 0}, {"utf8": " the", "tOffsetMs": 800, "acAsrConf": 0},
+      {"utf8": " thing", "tOffsetMs": 900, "acAsrConf": 0}, {"utf8": " warm", "tOffsetMs": 1400, "acAsrConf": 0},
+      {"utf8": " the", "tOffsetMs": 1700, "acAsrConf": 0}, {"utf8": " pot", "tOffsetMs": 1800, "acAsrConf": 0},
+      {"utf8": " first", "tOffsetMs": 2000, "acAsrConf": 0}]},
+    {"tStartMs": 4290, "dDurationMs": 10, "wWinId": 1, "aAppend": 1, "segs": [{"utf8": "\n"}]},
+    {"tStartMs": 4300, "dDurationMs": 9700, "wWinId": 1, "segs": [
+      {"utf8": "then", "acAsrConf": 0}, {"utf8": " the", "tOffsetMs": 200, "acAsrConf": 0},
+      {"utf8": " water", "tOffsetMs": 300, "acAsrConf": 0}, {"utf8": " just", "tOffsetMs": 700, "acAsrConf": 0},
+      {"utf8": " off", "tOffsetMs": 900, "acAsrConf": 0}, {"utf8": " the", "tOffsetMs": 1100, "acAsrConf": 0},
+      {"utf8": " boil", "tOffsetMs": 1200, "acAsrConf": 0}, {"utf8": " milk", "tOffsetMs": 4200, "acAsrConf": 0},
+      {"utf8": " goes", "tOffsetMs": 4500, "acAsrConf": 0}, {"utf8": " in", "tOffsetMs": 4700, "acAsrConf": 0},
+      {"utf8": " last", "tOffsetMs": 4800, "acAsrConf": 0}, {"utf8": " always", "tOffsetMs": 5300, "acAsrConf": 0}]}
+  ]
+}
