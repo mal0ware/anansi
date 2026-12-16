@@ -166,6 +166,8 @@ def classify_stderr(e: str) -> str:
         return "rate-limited by YouTube (429) — switch network or wait"
     if "HTTP Error 403" in e:
         return "YouTube refused the stream (403) — usually temporary; try again in a minute"
+    if "Sign in to confirm your age" in e:
+        return "video unavailable (age-restricted)"
     if "Sign in to confirm" in e:
         return "YouTube wants a sign-in check (bot detection) — try another network"
     for s in ("Private video", "Video unavailable", "This video is unavailable",
