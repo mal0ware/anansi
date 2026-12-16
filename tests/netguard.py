@@ -4,7 +4,8 @@ Every test module calls install() at import. After that:
 
 - connecting a socket anywhere but loopback raises NetworkBlocked
 - resolving any hostname other than localhost raises NetworkBlocked
-- starting any subprocess (yt-dlp, curl, the clipboard tools) raises NetworkBlocked
+- starting any subprocess (yt-dlp, curl, the clipboard tools) raises NetworkBlocked,
+  whether through subprocess, os.system or os.popen
 
 Tests that need yt-dlp patch subprocess.run / subprocess.Popen on the
 engine module with a fake that reads tests/fixtures; the guard sits under
@@ -13,6 +14,7 @@ that patch and comes back when the patch is undone.
 
 from __future__ import annotations
 
+import os
 import socket
 import subprocess
 
@@ -59,7 +61,12 @@ def install() -> None:
         def __init__(self, args, *a, **kw):
             raise NetworkBlocked(f"test tried to run {args!r}; patch it with a fixture fake")
 
+    def blocked_shell(cmd, *a, **kw):
+        raise NetworkBlocked(f"test tried to run {cmd!r}; patch it with a fixture fake")
+
     socket.socket.connect = connect
     socket.socket.connect_ex = connect_ex
     socket.getaddrinfo = getaddrinfo
     subprocess.Popen = BlockedPopen
+    os.system = blocked_shell
+    os.popen = blocked_shell

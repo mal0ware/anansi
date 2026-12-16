@@ -1,6 +1,6 @@
-# anansi v0.1.0 (draft)
+# anansi 1.0.2 (draft)
 
-Draft release notes. Nothing is tagged or released yet.
+Draft release notes for the next release after 1.0.1. Nothing is tagged or released yet, and the version number is Mal's call: 1.0.2 is only a placeholder.
 
 ## What anansi does
 
@@ -33,7 +33,7 @@ The fixtures cover:
 - manual captions beating automatic ones, including `en-GB` manual next to automatic `en`
 - a video with manual English, Spanish and Japanese tracks (only English is requested and used)
 - a Spanish video, where the automatic English translation is used
-- no captions at all, French captions only, and captions that exist but failed to download: each keeps its metadata
+- no captions at all, French captions only, and captions that exist but failed to download with a 429 (yt-dlp exits 1): each keeps its metadata
 - a video with almost no metadata (no channel, date, duration or views)
 - unicode in titles, channels, tags, chapters, descriptions and captions: Japanese, Arabic, emoji including joined sequences, combining accents, curly quotes, non-breaking spaces, and a title full of characters that are illegal in file names
 - a three-hour transcript of 4,500 cues: chapter breaks past the hour mark, no paragraph longer than the interval, no words lost
@@ -42,4 +42,4 @@ The fixtures cover:
 - downloads: merged video progress through video, audio and merging stages, audio with a unicode file name, a 403 retried then succeeding, a 403 giving up after three tries, video without ffmpeg, and a private video
 - the CLI end to end (summary lines, `--json`, `--stdout`, `--out`, `--clipboard`, `--file`, the cache, exit codes) and the web UI's job queue
 
-Not covered yet: the HTTP handlers of the web UI, the macOS login item, clipboard tools, and the yt-dlp bootstrap and self-update beyond checking that they cannot reach the network in tests.
+Not covered yet: the HTTP handlers of the web UI, the macOS login item, clipboard tools, and the yt-dlp bootstrap and self-update beyond checking that they cannot reach the network in tests. On Windows, `download` reads yt-dlp's `FILE` line as UTF-8; if yt-dlp writes cp1252 to the pipe, a non-ASCII title could break the path. Passing `--encoding utf-8` to yt-dlp might fix that, but yt-dlp marks that option experimental, so it is left for a test on a real Windows machine.

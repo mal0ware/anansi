@@ -9,6 +9,7 @@ Run:  python -m unittest discover -s tests
 
 import io
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -98,6 +99,10 @@ class NetworkIsOff(unittest.TestCase):
     def test_any_subprocess_fails(self):
         with self.assertRaises(netguard.NetworkBlocked):
             subprocess.run(["yt-dlp", "--version"])
+        with self.assertRaises(netguard.NetworkBlocked):
+            os.system("yt-dlp --version")
+        with self.assertRaises(netguard.NetworkBlocked):
+            os.popen("curl https://www.youtube.com")
 
     def test_ytdlp_bootstrap_cannot_download(self):
         # With no yt-dlp on PATH the engine tries to curl one from GitHub.
@@ -188,6 +193,15 @@ class Captions(OfflineCase):
                 self.assertEqual(h["title"], title)
                 self.assertFalse(h["has_transcript"])
         self.assertNotIn("Bonjour", self.doc("FrenchOnly1"))
+
+    def test_caption_429_exits_1_but_keeps_metadata(self):
+        d = self.doc("SubsRateLim")
+        self.assertIn("TITLE:    A talk whose captions were throttled", d)
+        cmd = list(self.fake.calls[-1])
+        cmd[cmd.index("--paths") + 1] = str(self.root)
+        r = self.fake.run(cmd)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("HTTP Error 429", r.stderr)
 
     def test_minimal_metadata_header_fields_stay_empty(self):
         d = self.doc("MinimalMeta")
