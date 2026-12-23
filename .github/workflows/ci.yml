@@ -15,7 +15,8 @@ jobs:
         python-version: ["3.12"]
         include:
           # The README promises 3.9+; check the oldest one on one OS.
-          - os: ubuntu-latest
+          # ubuntu-latest no longer ships Python 3.9, so this leg is pinned.
+          - os: ubuntu-24.04
             python-version: "3.9"
     runs-on: ${{ matrix.os }}
     steps:
