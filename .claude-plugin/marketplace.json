@@ -9,7 +9,7 @@
     {
       "name": "anansi",
       "source": "./",
-      "description": "YouTube links in, transcripts, video and audio out — Claude uses it automatically whenever you share a video."
+      "description": "YouTube links in, transcripts, video and audio out. Claude uses it automatically whenever you share a video."
     }
   ]
 }

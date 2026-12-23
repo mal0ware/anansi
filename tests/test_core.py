@@ -19,13 +19,27 @@ import server as s  # noqa: E402
 class ExtractIds(unittest.TestCase):
     def test_forms_dedupe_order(self):
         text = ("see https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1 and youtu.be/abcdefghijk "
-                "https://youtube.com/shorts/ZZZZZZZZZZZ, /embed/dQw4w9WgXcQ junk "
+                "https://youtube.com/shorts/ZZZZZZZZZZZ, https://www.youtube.com/embed/dQw4w9WgXcQ junk "
                 "https://www.youtube.com/live/LLLLLLLLLLL")
         self.assertEqual(s.extract_video_ids(text),
                          ["dQw4w9WgXcQ", "abcdefghijk", "ZZZZZZZZZZZ", "LLLLLLLLLLL"])
 
     def test_none(self):
         self.assertEqual(s.extract_video_ids("no links here"), [])
+
+    def test_other_sites_are_not_videos(self):
+        text = ("https://example.com/live/dashboard-overview "
+                "https://docs.example.com/embed/getting-started "
+                "https://example.com/watch?v=abcdefghijk "
+                "https://notyoutube.com/shorts/ZZZZZZZZZZZ")
+        self.assertEqual(s.extract_video_ids(text), [])
+
+    def test_youtube_hosts(self):
+        text = ("https://m.youtube.com/watch?feature=share&v=aaaaaaaaaaa "
+                "https://music.youtube.com/watch?v=bbbbbbbbbbb "
+                "https://www.youtube-nocookie.com/embed/ccccccccccc")
+        self.assertEqual(s.extract_video_ids(text),
+                         ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"])
 
 
 class Json3(unittest.TestCase):

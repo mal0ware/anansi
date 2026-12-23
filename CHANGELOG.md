@@ -2,7 +2,7 @@
 
 Draft release notes for the next release after 1.0.1. Nothing is tagged or released yet, and the version number is Mal's call: 1.0.2 is only a placeholder.
 
-## What anansi does
+### What anansi does
 
 anansi is a Claude Code plugin. When a YouTube link shows up in a conversation, Claude uses it to fetch the video's transcript and read it, so it can summarize, quote or compare videos without anyone watching them. It also searches YouTube and downloads video or audio. It is standard-library Python and drives [yt-dlp](https://github.com/yt-dlp/yt-dlp), which it downloads into `~/.cache/anansi/bin` on first use if none is on PATH.
 
@@ -16,14 +16,15 @@ Commands (`/anansi` in Claude Code, or `./anansi` from a clone):
 
 Transcripts use English caption tracks only (`en`, `en-orig`, `en-US`, `en-GB`). Human captions are preferred over YouTube's speech recognition. A video with no English track still gets its metadata document, ending in `(no transcript available)`. Errors are reported in plain words: rate-limited (429), refused stream (403), bot check, or video unavailable (private, removed, members-only, region-locked, age-restricted).
 
-## Fixed in this release
+### Fixed
 
 - A video with hand-made `en-GB` or `en-US` captions got YouTube's unpunctuated speech-recognition `en` track instead. Manual tracks now win.
 - Age-restricted videos were reported as a bot check ("try another network"). They are now reported as `video unavailable (age-restricted)`.
 - A document with an empty field, such as a video with no channel, read back with the next header line as its value. The fetch summary showed the channel as `URL: https://...`, and so did `--json` and the web UI.
 - Non-breaking spaces in hand-made captions came through as blank cues and stray padding. They are now treated as ordinary whitespace.
+- Text is only read as a video link when it points at a YouTube host. `https://example.com/live/dashboard-overview` used to count as a video, which mattered for `--from-browser`.
 
-## What is tested
+### What is tested
 
 Everything runs offline. `tests/fakeyt.py` stands in for the yt-dlp binary at the subprocess boundary and answers from hand-written fixtures in `tests/fixtures`, following yt-dlp's rules for which subtitle files it writes. `tests/netguard.py` makes any real socket connection, DNS lookup or subprocess fail the test, so nothing can reach YouTube by accident. CI runs the suite on Linux, macOS and Windows with Python 3.12, and on Linux with Python 3.9.
 

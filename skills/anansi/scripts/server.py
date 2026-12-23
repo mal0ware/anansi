@@ -42,7 +42,11 @@ FORMAT_MERGED = ("bestvideo[ext=mp4][vcodec^=avc1]+bestaudio[ext=m4a]"
 FORMAT_SINGLE = "best[ext=mp4]/best"
 FORMAT_AUDIO = "bestaudio[ext=m4a]/bestaudio"  # no ffmpeg needed
 
-ID_RE = re.compile(r"(?:v=|youtu\.be/|/embed/|/shorts/|/live/)([A-Za-z0-9_-]{11})")
+# Only YouTube hosts count: /live/ or /embed/ on another site is not a video.
+ID_RE = re.compile(
+    r"(?<![\w-])(?:youtu\.be/"
+    r"|youtube(?:-nocookie)?\.com/(?:watch\?(?:[^\s#]*&)?v=|embed/|shorts/|live/))"
+    r"([A-Za-z0-9_-]{11})")
 VALID_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 # Original English tracks only: "en.*" also matches dozens of
 # auto-translations (en-de, ...), each a request that can 429.
