@@ -3,6 +3,7 @@
 Run:  python3 -m unittest discover -s tests
 """
 
+import re
 import sys
 import time
 import unittest
@@ -56,6 +57,22 @@ class ExtractIds(unittest.TestCase):
     def test_v_after_long_parameters(self):
         text = "https://www.youtube.com/watch?pp=" + "x" * 1900 + "&v=aaaaaaaaaaa"
         self.assertEqual(s.extract_video_ids(text), ["aaaaaaaaaaa"])
+
+    def test_lone_id_param(self):
+        self.assertEqual(s.extract_video_ids("v=dQw4w9WgXcQ v=abc-efg_ijk\nv=dQw4w9WgXcQ"),
+                         ["dQw4w9WgXcQ", "abc-efg_ijk"])
+
+    def test_lone_id_param_must_stand_alone(self):
+        text = ("https://example.com/watch?v=abcdefghijk example.com/?a=1&v=abcdefghijk "
+                "rev=abcdefghijk v=tooshort v=abcdefghijklmnop")
+        self.assertEqual(s.extract_video_ids(text), [])
+
+    def test_every_id_the_page_sends_is_read(self):
+        page = (Path(s.__file__).parent / "index.html").read_text(encoding="utf-8")
+        sent = re.findall(r"`(v=)\$\{\w+\}`", page)
+        self.assertEqual(len(sent), 3)  # tabs button, requeue after a restart, retry button
+        for prefix in sent:
+            self.assertEqual(s.extract_video_ids(f"{prefix}dQw4w9WgXcQ"), ["dQw4w9WgXcQ"])
 
 
 class Json3(unittest.TestCase):

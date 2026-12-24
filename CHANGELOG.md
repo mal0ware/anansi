@@ -22,7 +22,7 @@ Transcripts use English caption tracks only (`en`, `en-orig`, `en-US`, `en-GB`).
 - Age-restricted videos were reported as a bot check ("try another network"). They are now reported as `video unavailable (age-restricted)`.
 - A document with an empty field, such as a video with no channel, read back with the next header line as its value. The fetch summary showed the channel as `URL: https://...`, and so did `--json` and the web UI.
 - Non-breaking spaces in hand-made captions came through as blank cues and stray padding. They are now treated as ordinary whitespace.
-- Text is only read as a video link when it points at a YouTube host. `https://example.com/live/dashboard-overview` used to count as a video, which mattered for `--from-browser`.
+- Text is only read as a video link when it points at a YouTube host. `https://example.com/live/dashboard-overview` used to count as a video, which mattered for `--from-browser`. A lone `v=<id>` still counts, because the web page sends ids that way.
 
 ### What is tested
 
