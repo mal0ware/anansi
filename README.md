@@ -14,6 +14,8 @@
 
 It's plain Python on top of [yt-dlp](https://github.com/yt-dlp/yt-dlp). There are no API keys and nothing to `pip install`. Transcripts need English captions.
 
+A short recorded session is in [demo/DEMO.md](demo/DEMO.md).
+
 ## Install
 
 ```text
