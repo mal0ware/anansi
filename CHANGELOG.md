@@ -22,7 +22,9 @@ Transcripts use English caption tracks only (`en`, `en-orig`, `en-US`, `en-GB`).
 - Age-restricted videos were reported as a bot check ("try another network"). They are now reported as `video unavailable (age-restricted)`.
 - A document with an empty field, such as a video with no channel, read back with the next header line as its value. The fetch summary showed the channel as `URL: https://...`, and so did `--json` and the web UI.
 - Non-breaking spaces in hand-made captions came through as blank cues and stray padding. They are now treated as ordinary whitespace.
-- A mistyped or unreadable `--file`, an `--out` folder or file that can't be written, a search that never answers, a yt-dlp that won't start, a missing curl and an `ANANSI_PORT` that is not a number ended in a Python traceback. Each now says what happened and what to try.
+- A mistyped or unreadable `--file`, an `--out` folder or file that can't be written, a search that never answers, a yt-dlp that won't start, a missing curl and a port that is not a number from 1 to 65535 ended in a Python traceback. Each now says what happened and what to try.
+- `anansi web` finds or downloads yt-dlp again if it goes missing while it runs.
+- On Windows, ffmpeg and yt-dlp installed after anansi or its terminal started are now found without a restart.
 - On Windows, a second `anansi web` started beside the first on the same port, and either one could answer. It now sees that the port is taken.
 - A links file saved by Windows PowerShell's `>` (UTF-16) was read as having no links.
 - Install advice was always Homebrew's. On Windows it now names the `winget` command, and on Linux the package manager.

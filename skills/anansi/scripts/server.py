@@ -12,6 +12,7 @@ from here; run the web UI with `anansi web` or directly: python3 server.py
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 import re
@@ -231,20 +232,60 @@ def install_hint(tool: str) -> str:
     return f"install {tool} with your package manager"
 
 
+def saved_path() -> list[str]:
+    """Windows: the PATH a program started now would get."""
+    import winreg
+    folders = []
+    for root, key in ((winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+                      (winreg.HKEY_CURRENT_USER, "Environment")):
+        try:
+            with winreg.OpenKey(root, key) as k:
+                folders += os.path.expandvars(winreg.QueryValueEx(k, "Path")[0]).split(os.pathsep)
+        except OSError:
+            pass
+    return [f for f in folders if f]
+
+
+def find_program(name: str) -> str | None:
+    """shutil.which, but on Windows also finds what was installed since this
+    program (or its terminal) started: those keep the PATH they began with."""
+    found = shutil.which(name)
+    if found or not sys.platform.startswith("win"):
+        return found
+    have = os.environ.get("PATH", "").split(os.pathsep)
+    new = [f for f in saved_path() if f not in have]
+    if new:
+        os.environ["PATH"] = os.pathsep.join([f for f in have if f] + new)  # yt-dlp looks for ffmpeg there too
+    return shutil.which(name)
+
+
+class YtdlpGone(RuntimeError):
+    """yt-dlp was there when anansi started and is not any more."""
+
+
 def cannot_start(ytdlp: str) -> str:
-    """yt-dlp is there but the system refuses to run it, or it has just gone."""
     if Path(ytdlp).parent == cache_dir() / "bin":
-        return f"yt-dlp won't start. Delete {ytdlp} and run anansi again; it downloads a new copy"
-    return f"yt-dlp won't start ({ytdlp}). Remove it and install it again: {install_hint('yt-dlp')}"
+        return f"yt-dlp won't start. Delete {ytdlp} and try again; anansi downloads a new copy"
+    return f"yt-dlp won't start ({ytdlp}). Remove it, install it again and try again: {install_hint('yt-dlp')}"
+
+
+def ytdlp_error(ytdlp: str, e: OSError) -> RuntimeError:
+    return (YtdlpGone if isinstance(e, FileNotFoundError) else RuntimeError)(cannot_start(ytdlp))
 
 
 def make_folder(path: Path) -> None:
     try:
         path.mkdir(parents=True, exist_ok=True)
-    except OSError:
-        why = ("that is a file, not a folder" if os.path.isfile(path)
-               else "the folder can't be made there")
-        raise RuntimeError(f"can't save into {path}: {why}. Choose another folder.") from None
+    except OSError as e:
+        file = next((p for p in (path, *path.parents) if os.path.isfile(p)), None)
+        ours = cache_dir() in (path, *path.parents)  # a folder the user never chose
+        if e.errno == errno.ENOSPC:
+            why = "the disk is full. Free some space and try again."
+        elif file:
+            why = f"{file} is a file, not a folder. " + ("Rename or delete it." if ours else "Choose another folder.")
+        else:
+            why = "the folder can't be made there. " + ("Check that you may write there." if ours else "Choose another folder.")
+        raise RuntimeError(f"can't save into {path}: {why}") from None
 
 
 def ytdlp_asset() -> str:
@@ -258,7 +299,7 @@ def ytdlp_asset() -> str:
 def ensure_ytdlp(log=print) -> str:
     """Prefer yt-dlp on PATH (e.g. brew), else the ~/.cache/anansi/bin copy,
     downloading the standalone build with curl on first run."""
-    on_path = shutil.which("yt-dlp")
+    on_path = find_program("yt-dlp")
     if on_path:
         return on_path
     local = cache_dir() / "bin" / ("yt-dlp.exe" if sys.platform.startswith("win") else "yt-dlp")
@@ -331,8 +372,8 @@ def fetch_document(ytdlp: str, vid: str) -> str:
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         except subprocess.TimeoutExpired:
             raise RuntimeError("timed out") from None
-        except OSError:
-            raise RuntimeError(cannot_start(ytdlp)) from None
+        except OSError as e:
+            raise ytdlp_error(ytdlp, e) from None
         info_path = workdir / f"{vid}.info.json"
         if not info_path.is_file():
             raise RuntimeError(classify_stderr(r.stderr))
@@ -368,7 +409,7 @@ def download_media(ytdlp: str, vid: str, kind: str, outdir: Path, on_progress=No
     Raises RuntimeError with a human-readable reason on failure."""
     report = on_progress or (lambda pct, stage: None)
     make_folder(outdir)
-    ffmpeg = shutil.which("ffmpeg") is not None
+    ffmpeg = find_program("ffmpeg") is not None
     for _ in range(DOWNLOAD_ATTEMPTS):
         path, err = _download_once(ytdlp, vid, kind, outdir, ffmpeg, report)
         if path:
@@ -382,9 +423,7 @@ def download_media(ytdlp: str, vid: str, kind: str, outdir: Path, on_progress=No
     if kind == "video" and not ffmpeg and "Requested format is not available" in err:
         # YouTube mostly serves separate video/audio streams now; joining
         # them needs ffmpeg.
-        after = ("Then start anansi again from a new window" if sys.platform.startswith("win")
-                 else "No restart needed")  # winget adds a folder to PATH, which a running program doesn't see
-        msg = f"video needs ffmpeg — {install_hint('ffmpeg')}. {after}"
+        msg = f"video needs ffmpeg — {install_hint('ffmpeg')}. No restart needed"
     raise RuntimeError(msg)
 
 
@@ -405,8 +444,8 @@ def _download_once(ytdlp: str, vid: str, kind: str, outdir: Path, ffmpeg: bool, 
     try:
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              text=True, encoding="utf-8", errors="replace")
-    except OSError:
-        raise RuntimeError(cannot_start(ytdlp)) from None
+    except OSError as e:
+        raise ytdlp_error(ytdlp, e) from None
     err_chunks: list[str] = []
     t = threading.Thread(target=lambda: err_chunks.append(p.stderr.read()), daemon=True)
     t.start()
@@ -436,6 +475,7 @@ def _download_once(ytdlp: str, vid: str, kind: str, outdir: Path, ffmpeg: bool, 
 class App:
     def __init__(self, ytdlp: str):
         self.ytdlp = ytdlp
+        self.ytdlp_lock = threading.Lock()
         self.lock = threading.Lock()
         self.videos: dict[str, dict] = {}
         self.downloads: dict[str, dict] = {}  # key "<id>:<kind>"
@@ -448,7 +488,19 @@ class App:
     @property
     def has_ffmpeg(self) -> bool:
         # Checked live so `brew install ffmpeg` takes effect without a restart.
-        return shutil.which("ffmpeg") is not None
+        return find_program("ffmpeg") is not None
+
+    def with_ytdlp(self, work):
+        """work(path to yt-dlp). If yt-dlp has gone since the start, find or
+        download it again and go on, so nobody has to restart the server."""
+        used = self.ytdlp
+        try:
+            return work(used)
+        except YtdlpGone:
+            with self.ytdlp_lock:
+                if self.ytdlp == used:
+                    self.ytdlp = ensure_ytdlp()
+            return work(self.ytdlp)
 
     # transcripts ------------------------------------------------------------
 
@@ -470,7 +522,7 @@ class App:
         if doc is None:
             self._set(vid, status="fetching")
             try:
-                doc = fetch_document(self.ytdlp, vid)
+                doc = self.with_ytdlp(lambda yt: fetch_document(yt, vid))
             except Exception as e:  # noqa: BLE001 — surfaced to the UI
                 self._set(vid, status="error", error=str(e))
                 return
@@ -499,8 +551,9 @@ class App:
         key = f"{vid}:{kind}"
         self._dl_set(key, status="downloading", stage="starting")
         try:
-            path = download_media(self.ytdlp, vid, kind, self.media_root / kind,
-                                  on_progress=lambda pct, stage: self._dl_set(key, progress=pct, stage=stage))
+            path = self.with_ytdlp(lambda yt: download_media(
+                yt, vid, kind, self.media_root / kind,
+                on_progress=lambda pct, stage: self._dl_set(key, progress=pct, stage=stage)))
         except RuntimeError as e:
             self._dl_set(key, status="error", error=str(e))
             return
@@ -625,12 +678,20 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
+def port(text: str) -> int:
+    n = int(text)
+    if not 0 < n < 65536:
+        raise ValueError(text)
+    return n
+
+
 def default_port() -> int:
-    port = os.environ.get("ANANSI_PORT", "")
-    if port and not port.isdecimal():
-        print(f"ANANSI_PORT is {port!r}, which is not a number. Using {DEFAULT_PORT}.", file=sys.stderr)
+    text = os.environ.get("ANANSI_PORT", "").strip()
+    try:
+        return port(text) if text else DEFAULT_PORT
+    except ValueError:
+        print(f"ANANSI_PORT is {text!r}, which is not a port number (1 to 65535). Using {DEFAULT_PORT}.", file=sys.stderr)
         return DEFAULT_PORT
-    return int(port or DEFAULT_PORT)
 
 
 class WebServer(ThreadingHTTPServer):
@@ -674,7 +735,7 @@ def serve(port: int, open_browser: bool = True) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="anansi local web UI")
-    ap.add_argument("--port", type=int, default=default_port())
+    ap.add_argument("--port", type=port, default=default_port())
     ap.add_argument("--no-open", action="store_true", help="don't open the browser")
     args = ap.parse_args()
     return serve(args.port, not args.no_open)

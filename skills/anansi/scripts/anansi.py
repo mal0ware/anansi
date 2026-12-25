@@ -16,6 +16,7 @@ downloaded into ~/.cache/anansi/bin on first use (a yt-dlp on PATH wins).
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 import plistlib
@@ -53,7 +54,7 @@ def read_links_file(file: str) -> str:
         raw = p.read_bytes()
     except OSError as e:  # os.path.isdir, unlike Path.is_dir, never raises
         why = ("that is a folder" if os.path.isdir(p)
-               else "there is no file with that name" if isinstance(e, FileNotFoundError)
+               else "there is no file with that name" if isinstance(e, FileNotFoundError) or e.errno == errno.EINVAL
                else "this account isn't allowed to open it, or another program holds it")
         raise RuntimeError(f"can't read {file}: {why}. Check the path, or paste the links instead.") from None
     # Windows PowerShell's ">" writes UTF-16 with a byte order mark.
@@ -157,9 +158,10 @@ def cmd_fetch(a) -> int:
             p = out / f"{safe_filename(r['title'] or r['id'])} [{r['id']}].txt"
             try:
                 p.write_text(r["document"], encoding="utf-8")
-            except OSError:
-                r.update(status="error", error=f"fetched, but can't write {p}: another program may have it open, "
-                                               "or this account may not write in that folder")
+            except OSError as e:
+                why = ("the disk is full" if e.errno == errno.ENOSPC else
+                       "another program may have it open, or this account may not write in that folder")
+                r.update(status="error", error=f"fetched, but can't write {p}: {why}")
                 continue
             r["path"] = str(p)
         ok = [r for r in ok if r["status"] == "ok"]
@@ -228,7 +230,7 @@ def cmd_download(a) -> int:
     yt = ytdlp()
     kind = "audio" if a.audio else "video"
     out = Path(a.out).expanduser()
-    if kind == "video" and not shutil.which("ffmpeg"):
+    if kind == "video" and not core.find_program("ffmpeg"):
         err("note: ffmpeg not found — falling back to a single-file mp4 (lower quality, may fail). "
             f"To fix: {core.install_hint('ffmpeg')}")
     failures = 0
@@ -291,14 +293,14 @@ def cmd_web(a) -> int:
 
 def cmd_doctor(a) -> int:
     local = core.cache_dir() / "bin" / ("yt-dlp.exe" if sys.platform.startswith("win") else "yt-dlp")
-    yt = shutil.which("yt-dlp") or (str(local) if local.is_file() else None)
+    yt = core.find_program("yt-dlp") or (str(local) if local.is_file() else None)
     checks = [
         ("python", sys.version.split()[0], True),
         ("yt-dlp", yt or "not yet downloaded (fetched automatically on first use)", True),
-        ("ffmpeg", shutil.which("ffmpeg") or f"MISSING — needed for full-quality video ({core.install_hint('ffmpeg')})",
-         bool(shutil.which("ffmpeg"))),
-        ("deno", shutil.which("deno") or f"missing — optional; lets yt-dlp see every format ({core.install_hint('deno')})",
-         bool(shutil.which("deno"))),
+        ("ffmpeg", core.find_program("ffmpeg") or f"MISSING — needed for full-quality video ({core.install_hint('ffmpeg')})",
+         bool(core.find_program("ffmpeg"))),
+        ("deno", core.find_program("deno") or f"missing — optional; lets yt-dlp see every format ({core.install_hint('deno')})",
+         bool(core.find_program("deno"))),
         ("clipboard", " ".join(clipboard_cmd() or ["unavailable"]), clipboard_cmd() is not None),
         ("cache", str(core.cache_dir()), True),
     ]
@@ -347,7 +349,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     w = sub.add_parser("web", help="start the local browser UI")
     w.add_argument("action", nargs="?", choices=["install", "uninstall"], help="macOS: run at login")
-    w.add_argument("--port", type=int, default=core.default_port())
+    w.add_argument("--port", type=core.port, default=core.default_port())
     w.add_argument("--no-open", action="store_true", help="don't open the browser")
     w.set_defaults(func=cmd_web)
 

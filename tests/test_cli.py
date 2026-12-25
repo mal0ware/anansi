@@ -218,8 +218,51 @@ class ClearErrors(unittest.TestCase):
     def test_own_ytdlp_copy_is_replaced_by_deleting_it(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(core, "cache_dir", return_value=Path(d)):
             own = str(Path(d) / "bin" / "yt-dlp")
-            self.assertIn(f"Delete {own}", core.cannot_start(own))
+            self.assertIn(f"Delete {own} and try again", core.cannot_start(own))
         self.assertIn(core.install_hint("yt-dlp"), core.cannot_start("/usr/bin/yt-dlp"))
+
+    def test_web_finds_ytdlp_again_when_it_has_gone(self):
+        # So "delete it and try again" is true without stopping the server.
+        used = []
+
+        def fetch(path, vid):
+            used.append(path)
+            if path == "gone":
+                raise core.YtdlpGone("gone")
+            return DOC
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(core, "cache_dir", return_value=Path(d)), \
+                mock.patch.object(core, "ensure_ytdlp", return_value="found"):
+            app = core.App("gone")
+            self.assertEqual(app.with_ytdlp(lambda p: fetch(p, "x")), DOC)
+            app.with_ytdlp(lambda p: fetch(p, "x"))
+        self.assertEqual(used, ["gone", "found", "found"])
+
+    def test_missing_ytdlp_is_told_apart_from_a_broken_one(self):
+        for error, gone in ((FileNotFoundError(2, "x"), True), (OSError(8, "x"), False)):
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(core, "cache_dir", return_value=Path(d)), \
+                    mock.patch.object(core.subprocess, "run", side_effect=error), self.assertRaises(RuntimeError) as c:
+                core.fetch_document("yt", "dQw4w9WgXcQ")
+            self.assertEqual(isinstance(c.exception, core.YtdlpGone), gone)
+
+    def test_full_disk_is_named(self):
+        full = OSError(28, "No space left on device")
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(core, "cache_read_doc", return_value=DOC), \
+                mock.patch.object(Path, "write_text", side_effect=full):
+            _, text = self.run_cli("fetch", "https://youtu.be/dQw4w9WgXcQ", "--out", d)
+        self.assertIn("the disk is full", text)
+        with mock.patch.object(Path, "mkdir", side_effect=full), self.assertRaisesRegex(RuntimeError, "the disk is full"):
+            core.make_folder(Path("somewhere"))
+
+    def test_name_the_system_refuses(self):  # Windows answers "invalid argument" for names such as a<b>.txt
+        with mock.patch.object(Path, "read_bytes", side_effect=OSError(22, "Invalid argument")):
+            _, text = self.run_cli("fetch", "--file", "a<b>.txt")
+        self.assertIn("there is no file with that name", text)
+
+    def test_program_installed_since_the_start_is_found(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(core.os.environ, {"PATH": ""}), \
+                mock.patch.object(core.sys, "platform", "win32"), mock.patch.object(core, "saved_path", return_value=[d]), \
+                mock.patch.object(core.shutil, "which", side_effect=lambda n: n if d in core.os.environ["PATH"] else None):
+            self.assertEqual(core.find_program("ffmpeg"), "ffmpeg")
 
     def test_one_file_that_cannot_be_written(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(core, "cache_read_doc", return_value=DOC), \
@@ -233,28 +276,23 @@ class ClearErrors(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(core.shutil, "which", return_value=None):
             f = Path(d) / "anansi"
             f.write_text("x")
-            with mock.patch.object(core, "cache_dir", return_value=f), self.assertRaisesRegex(RuntimeError, "can't save into"):
+            with mock.patch.object(core, "cache_dir", return_value=f), self.assertRaisesRegex(RuntimeError, "is a file, not a folder. Rename or delete it"):
                 core.ensure_ytdlp(log=lambda m: None)
 
-    def test_port_setting_that_is_not_a_number(self):
-        out, errs = io.StringIO(), io.StringIO()
-        with mock.patch.dict(core.os.environ, {"ANANSI_PORT": "abc"}), redirect_stdout(out), redirect_stderr(errs):
-            self.assertEqual(core.default_port(), core.DEFAULT_PORT)
-        self.assertIn("ANANSI_PORT", errs.getvalue())
+    def test_port_setting(self):
+        for text, want, said in (("9090 ", 9090, False), ("abc", core.DEFAULT_PORT, True),
+                                 ("99999", core.DEFAULT_PORT, True), ("", core.DEFAULT_PORT, False)):
+            errs = io.StringIO()
+            with mock.patch.dict(core.os.environ, {"ANANSI_PORT": text}), redirect_stderr(errs):
+                self.assertEqual(core.default_port(), want)
+            self.assertEqual("ANANSI_PORT" in errs.getvalue(), said)
+        self.assertRaises(ValueError, core.port, "99999")
 
     def test_any_other_system_error_is_a_sentence(self):
         with mock.patch.object(anansi, "cmd_fetch", side_effect=OSError(28, "No space left on device")):
             code, text = self.run_cli("fetch", "x")
         self.assertEqual(code, 1)
         self.assertIn("No space left on device", text)
-
-    def test_ffmpeg_advice_says_when_to_start_again(self):
-        # winget adds a folder to PATH, which a running program does not see.
-        for system, want in (("win32", "new window"), ("darwin", "No restart needed")):
-            with mock.patch.object(core.sys, "platform", system), mock.patch.object(core.shutil, "which", return_value=None), \
-                    mock.patch.object(core, "_download_once", return_value=(None, "Requested format is not available")), \
-                    tempfile.TemporaryDirectory() as d, self.assertRaisesRegex(RuntimeError, want):
-                core.download_media("yt", "dQw4w9WgXcQ", "video", Path(d))
 
     def test_second_web_server_does_not_share_the_port(self):
         first = core.WebServer(("127.0.0.1", 0), core.Handler)
@@ -263,6 +301,16 @@ class ClearErrors(unittest.TestCase):
                 core.WebServer(("127.0.0.1", first.server_address[1]), core.Handler).server_close()
         finally:
             first.server_close()
+
+    def test_web_command_sees_a_taken_port(self):
+        first = core.WebServer(("127.0.0.1", 0), core.Handler)
+        out = io.StringIO()
+        try:
+            with mock.patch.object(core, "ensure_ytdlp", side_effect=AssertionError("went on to start")), redirect_stdout(out):
+                self.assertEqual(core.serve(first.server_address[1], open_browser=False), 0)
+        finally:
+            first.server_close()
+        self.assertIn("busy", out.getvalue())
 
     def test_daily_update_that_hangs_is_quiet(self):
         with tempfile.TemporaryDirectory() as d, \
