@@ -160,7 +160,8 @@ def compose_document(info: dict, transcript_text: str) -> str:
     if desc:
         lines += ["", "DESCRIPTION:", desc]
     lines += [DIV, ""]
-    return "\n".join(lines) + "\n" + (transcript_text or "(no transcript available)") + "\n"
+    doc = "\n".join(lines) + "\n" + (transcript_text or "(no transcript available)") + "\n"
+    return doc.encode("utf-8", "replace").decode("utf-8")  # a title can hold half an emoji
 
 
 def parse_header(document: str) -> dict:
@@ -176,6 +177,8 @@ def parse_header(document: str) -> dict:
 
 
 def classify_stderr(e: str) -> str:
+    if "No space left on device" in e:
+        return "the disk is full. Free some space and try again"
     if "HTTP Error 429" in e or "Too Many Requests" in e:
         return "rate-limited by YouTube (429) — switch network or wait"
     if "HTTP Error 403" in e:
@@ -240,8 +243,9 @@ def saved_path() -> list[str]:
                       (winreg.HKEY_CURRENT_USER, "Environment")):
         try:
             with winreg.OpenKey(root, key) as k:
-                folders += os.path.expandvars(winreg.QueryValueEx(k, "Path")[0]).split(os.pathsep)
-        except OSError:
+                # Not os.path.expandvars: it stops expanding after an apostrophe.
+                folders += winreg.ExpandEnvironmentStrings(winreg.QueryValueEx(k, "Path")[0]).split(os.pathsep)
+        except (OSError, TypeError):  # no such value, or not text
             pass
     return [f for f in folders if f]
 
@@ -257,6 +261,18 @@ def find_program(name: str) -> str | None:
     if new:
         os.environ["PATH"] = os.pathsep.join([f for f in have if f] + new)  # yt-dlp looks for ffmpeg there too
     return shutil.which(name)
+
+
+def plain_error(e: Exception) -> str:
+    """Any error as a sentence, without Python's or the system's codes."""
+    if isinstance(e, OSError):
+        if e.errno == errno.ENOSPC:
+            return "the disk is full. Free some space and try again"
+        return "the computer refused something anansi needs: " + (e.strerror or str(e)) + (
+            f" ({e.filename})" if e.filename else "")
+    if isinstance(e, (RuntimeError, LookupError)):  # written for people
+        return str(e)
+    return f"anansi itself failed ({type(e).__name__}: {e}). Try again, and report it if it stays"
 
 
 class YtdlpGone(RuntimeError):
@@ -319,8 +335,12 @@ def ensure_ytdlp(log=print) -> str:
         tmp.unlink(missing_ok=True)
         raise RuntimeError("could not download yt-dlp (no network?). "
                            f"Install it yourself: {install_hint('yt-dlp')}")
-    tmp.chmod(0o755)
-    tmp.replace(local)
+    try:
+        tmp.chmod(0o755)
+        tmp.replace(local)
+    except OSError:
+        raise RuntimeError(f"can't put the new yt-dlp in {local.parent}: another program may hold it, such as "
+                           "a virus scanner. Try again in a minute.") from None
     (local.parent / ".last-update-check").touch()
     return str(local)
 
@@ -482,7 +502,7 @@ class App:
         self.meta_pool = ThreadPoolExecutor(WORKERS, thread_name_prefix="meta")
         self.dl_pool = ThreadPoolExecutor(WORKERS, thread_name_prefix="dl")
         self.media_root = cache_dir() / "media"
-        self.media_root.mkdir(parents=True, exist_ok=True)
+        make_folder(self.media_root)
         clean_old_media(self.media_root)
 
     @property
@@ -518,16 +538,15 @@ class App:
             self.videos[vid].update(kw)
 
     def _fetch(self, vid: str, refresh: bool) -> None:
-        doc = None if refresh else cache_read_doc(vid)
-        if doc is None:
-            self._set(vid, status="fetching")
-            try:
+        try:
+            doc = None if refresh else cache_read_doc(vid)
+            if doc is None:
+                self._set(vid, status="fetching")
                 doc = self.with_ytdlp(lambda yt: fetch_document(yt, vid))
-            except Exception as e:  # noqa: BLE001 — surfaced to the UI
-                self._set(vid, status="error", error=str(e))
-                return
-            cache_write_doc(vid, doc)
-        self._set(vid, status="done", document=doc, **parse_header(doc))
+                cache_write_doc(vid, doc)
+            self._set(vid, status="done", document=doc, **parse_header(doc))
+        except Exception as e:  # noqa: BLE001 — a job always ends, and the page shows how
+            self._set(vid, status="error", error=plain_error(e))
 
     # downloads --------------------------------------------------------------
 
@@ -554,11 +573,10 @@ class App:
             path = self.with_ytdlp(lambda yt: download_media(
                 yt, vid, kind, self.media_root / kind,
                 on_progress=lambda pct, stage: self._dl_set(key, progress=pct, stage=stage)))
-        except RuntimeError as e:
-            self._dl_set(key, status="error", error=str(e))
-            return
-        self._dl_set(key, status="done", progress=100.0, stage="done", path=str(path),
-                     filename=path.name, size=path.stat().st_size)
+            self._dl_set(key, status="done", progress=100.0, stage="done", path=str(path),
+                         filename=path.name, size=path.stat().st_size)
+        except Exception as e:  # noqa: BLE001 — a job always ends, and the page shows how
+            self._dl_set(key, status="error", error=plain_error(e))
 
     # views ------------------------------------------------------------------
 
@@ -679,18 +697,17 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def port(text: str) -> int:
-    n = int(text)
-    if not 0 < n < 65536:
-        raise ValueError(text)
-    return n
+    if not text.isdecimal() or not 0 < int(text) < 65536:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a port number (1 to 65535)")
+    return int(text)
 
 
 def default_port() -> int:
     text = os.environ.get("ANANSI_PORT", "").strip()
     try:
         return port(text) if text else DEFAULT_PORT
-    except ValueError:
-        print(f"ANANSI_PORT is {text!r}, which is not a port number (1 to 65535). Using {DEFAULT_PORT}.", file=sys.stderr)
+    except argparse.ArgumentTypeError as e:
+        print(f"ANANSI_PORT: {e}. Using {DEFAULT_PORT}.", file=sys.stderr)
         return DEFAULT_PORT
 
 
@@ -713,12 +730,11 @@ def serve(port: int, open_browser: bool = True) -> int:
 
     try:
         ytdlp = ensure_ytdlp()
-    except RuntimeError as e:
-        print(f"error: {e}", file=sys.stderr)
+        Handler.app = App(ytdlp)
+    except (OSError, RuntimeError) as e:
+        print(f"error: {plain_error(e)}", file=sys.stderr)
         return 1
     threading.Thread(target=maybe_self_update, args=(ytdlp,), daemon=True).start()
-
-    Handler.app = App(ytdlp)
     Handler.port = port
     server.daemon_threads = True
     print(f"anansi web → {url}   (yt-dlp: {ytdlp}; ffmpeg: "
@@ -733,7 +749,16 @@ def serve(port: int, open_browser: bool = True) -> int:
     return 0
 
 
+def use_utf8() -> None:
+    """Titles with emoji, "→" and "—" crash a Windows console or a redirected
+    output that uses an older encoding."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
 def main() -> int:
+    use_utf8()
     ap = argparse.ArgumentParser(description="anansi local web UI")
     ap.add_argument("--port", type=port, default=default_port())
     ap.add_argument("--no-open", action="store_true", help="don't open the browser")

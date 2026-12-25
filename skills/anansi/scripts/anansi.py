@@ -134,7 +134,7 @@ def fetch_one(yt: str, vid: str, refresh: bool) -> dict:
         try:
             doc = core.fetch_document(yt, vid)
         except Exception as e:  # noqa: BLE001 — reported per video
-            return {"id": vid, "status": "error", "error": str(e)}
+            return {"id": vid, "status": "error", "error": core.plain_error(e)}
         core.cache_write_doc(vid, doc)
     return {"id": vid, "status": "ok", "cached": cached, "document": doc,
             "path": str(core.cache_dir() / f"{vid}.txt"), **core.parse_header(doc)}
@@ -358,18 +358,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")  # titles with emoji on Windows consoles
-        sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
+    core.use_utf8()
     a = build_parser().parse_args(argv)
     try:
         return a.func(a)
-    except (RuntimeError, LookupError) as e:  # yt-dlp bootstrap failed, no browser session
-        err(f"error: {e}")
-        return 1
-    except OSError as e:
-        where = f" ({e.filename})" if e.filename else ""
-        err(f"error: the computer refused something anansi needs: {e.strerror or e}{where}")
+    except (RuntimeError, LookupError, OSError) as e:  # yt-dlp bootstrap failed, no browser session
+        err(f"error: {core.plain_error(e)}")
         return 1
     except KeyboardInterrupt:
         return 130

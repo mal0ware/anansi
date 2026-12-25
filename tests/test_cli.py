@@ -237,6 +237,68 @@ class ClearErrors(unittest.TestCase):
             app.with_ytdlp(lambda p: fetch(p, "x"))
         self.assertEqual(used, ["gone", "found", "found"])
 
+    def web_app(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(core.shutil.rmtree, d, ignore_errors=True)
+        cache = mock.patch.object(core, "cache_dir", return_value=Path(d))
+        cache.start()
+        self.addCleanup(cache.stop)
+        app = core.App("gone")
+        app.videos["v"] = {"id": "v", "status": "queued"}
+        app.downloads["v:audio"] = {"id": "v", "status": "queued"}
+        return app
+
+    def test_web_jobs_find_ytdlp_again(self):
+        app, saved = self.web_app(), Path(tempfile.mkdtemp()) / "a.m4a"
+        self.addCleanup(core.shutil.rmtree, saved.parent, ignore_errors=True)
+        saved.write_text("x")
+
+        def work(result):
+            def run(yt, *a, **kw):
+                if yt == "gone":
+                    raise core.YtdlpGone("gone")
+                return result
+            return run
+        with mock.patch.object(core, "ensure_ytdlp", return_value="found"), \
+                mock.patch.object(core, "fetch_document", work(DOC)), mock.patch.object(core, "download_media", work(saved)):
+            app._fetch("v", True)
+            app.ytdlp = "gone"
+            app._download("v", "audio")
+        self.assertEqual((app.videos["v"]["status"], app.downloads["v:audio"]["status"]), ("done", "done"))
+
+    def test_a_web_job_always_ends(self):
+        for e in (PermissionError(13, "in use"), TypeError("odd"), UnicodeEncodeError("utf-8", "x", 0, 1, "odd")):
+            app = self.web_app()
+            with mock.patch.object(core, "fetch_document", side_effect=e), mock.patch.object(core, "download_media", side_effect=e):
+                app._fetch("v", True)
+                app._download("v", "audio")
+            for job in (app.videos["v"], app.downloads["v:audio"]):
+                self.assertEqual(job["status"], "error")
+                self.assertNotIn("Errno", job["error"])
+
+    def test_half_an_emoji_in_a_title(self):
+        core.compose_document({"id": "v", "title": "a \ud83d b"}, "x").encode("utf-8")
+
+    def test_full_disk_reported_by_ytdlp(self):
+        self.assertIn("disk is full", core.classify_stderr("ERROR: unable to write data: [Errno 28] No space left on device"))
+
+    def test_media_folder_that_is_a_file(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(core, "cache_dir", return_value=Path(d)), \
+                mock.patch.object(core, "ensure_ytdlp", return_value="yt"), redirect_stderr(io.StringIO()) as errs:
+            (Path(d) / "media").write_text("x")
+            free = core.WebServer(("127.0.0.1", 0), core.Handler)
+            free.server_close()
+            self.assertEqual(core.serve(free.server_address[1], open_browser=False), 1)
+        self.assertIn("is a file, not a folder", errs.getvalue())
+
+    @unittest.skipUnless(core.os.name == "nt", "the registry is a Windows thing")
+    def test_odd_saved_paths(self):
+        import winreg
+        for value, want in ((["a", "b"], []), (r"C:\O'Brien\bin;%SystemRoot%\x", core.os.environ["SystemRoot"] + r"\x")):
+            with mock.patch.object(winreg, "QueryValueEx", return_value=(value, 1)):
+                got = core.saved_path()
+            self.assertTrue(want in got if want else got == [])
+
     def test_missing_ytdlp_is_told_apart_from_a_broken_one(self):
         for error, gone in ((FileNotFoundError(2, "x"), True), (OSError(8, "x"), False)):
             with tempfile.TemporaryDirectory() as d, mock.patch.object(core, "cache_dir", return_value=Path(d)), \
@@ -286,13 +348,16 @@ class ClearErrors(unittest.TestCase):
             with mock.patch.dict(core.os.environ, {"ANANSI_PORT": text}), redirect_stderr(errs):
                 self.assertEqual(core.default_port(), want)
             self.assertEqual("ANANSI_PORT" in errs.getvalue(), said)
-        self.assertRaises(ValueError, core.port, "99999")
+        with self.assertRaises(SystemExit), redirect_stderr(errs):
+            anansi.main(["web", "--port", "99999"])
+        self.assertIn("1 to 65535", errs.getvalue())
 
     def test_any_other_system_error_is_a_sentence(self):
-        with mock.patch.object(anansi, "cmd_fetch", side_effect=OSError(28, "No space left on device")):
+        with mock.patch.object(anansi, "cmd_fetch", side_effect=OSError(5, "Input/output error")):
             code, text = self.run_cli("fetch", "x")
         self.assertEqual(code, 1)
-        self.assertIn("No space left on device", text)
+        self.assertIn("Input/output error", text)
+        self.assertNotIn("Errno", text)
 
     def test_second_web_server_does_not_share_the_port(self):
         first = core.WebServer(("127.0.0.1", 0), core.Handler)
@@ -303,7 +368,7 @@ class ClearErrors(unittest.TestCase):
             first.server_close()
 
     def test_web_command_sees_a_taken_port(self):
-        first = core.WebServer(("127.0.0.1", 0), core.Handler)
+        first = core.ThreadingHTTPServer(("127.0.0.1", 0), core.Handler)  # what an older anansi opens
         out = io.StringIO()
         try:
             with mock.patch.object(core, "ensure_ytdlp", side_effect=AssertionError("went on to start")), redirect_stdout(out):

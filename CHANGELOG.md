@@ -23,6 +23,8 @@ Transcripts use English caption tracks only (`en`, `en-orig`, `en-US`, `en-GB`).
 - A document with an empty field, such as a video with no channel, read back with the next header line as its value. The fetch summary showed the channel as `URL: https://...`, and so did `--json` and the web UI.
 - Non-breaking spaces in hand-made captions came through as blank cues and stray padding. They are now treated as ordinary whitespace.
 - A mistyped or unreadable `--file`, an `--out` folder or file that can't be written, a search that never answers, a yt-dlp that won't start, a missing curl and a port that is not a number from 1 to 65535 ended in a Python traceback. Each now says what happened and what to try.
+- In `anansi web`, an unexpected error, such as a title holding half an emoji, could leave a video or download running for good. Every job now ends, and says why.
+- A full disk during a download was reported as a network error.
 - `anansi web` finds or downloads yt-dlp again if it goes missing while it runs.
 - On Windows, ffmpeg and yt-dlp installed after anansi or its terminal started are now found without a restart.
 - On Windows, a second `anansi web` started beside the first on the same port, and either one could answer. It now sees that the port is taken.
