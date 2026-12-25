@@ -26,6 +26,9 @@ Transcripts use English caption tracks only (`en`, `en-orig`, `en-US`, `en-GB`).
 - On Windows, a download whose title has accents, Japanese or an emoji was saved but reported as a network error. yt-dlp is now asked to write UTF-8 (`--encoding utf-8`, which it marks as experimental).
 - On Windows, an odd byte in yt-dlp's error text hid the real reason.
 - Open tabs always come with the time the browser saved that list. A list left behind by a browser that no longer writes it was shown as if it were current.
+- Open tabs were read from one browser profile only. Every profile used within a day of the latest is now read, and the ones left out are named.
+- On Windows, `--clipboard` garbled accents and other non-English letters.
+- The README had no commands for PowerShell.
 - In `anansi web`, an unexpected error, such as a title holding half an emoji, could leave a video or download running for good. Every job now ends, and says why.
 - A full disk during a download was reported as a network error.
 - `anansi web` finds or downloads yt-dlp again if it goes missing while it runs.

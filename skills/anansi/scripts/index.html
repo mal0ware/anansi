@@ -166,9 +166,10 @@ async function tabsGo() {
                                      : "Can't reach the anansi server — is it still running?");
   }
   const old = res.as_of ? ` as of ${new Date(res.as_of * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "";
-  if (!res.ids.length) return toast(`No YouTube tabs open in ${res.browser}${old}.`);
+  const missed = (res.left_out || []).length ? ` Not read: ${res.left_out.join(", ")}.` : "";
+  if (!res.ids.length) return toast(`No YouTube tabs open in ${res.browser}${old}.${missed}`);
   await submit(res.ids.map((i) => `v=${i}`).join(" "));
-  if (old) toast(`Tabs${old}${res.locked ? `: ${res.browser} locks its current list while it runs` : ""}.`);
+  if (old) toast(`Tabs${old}${res.locked ? `: ${res.browser} locks its current list while it runs` : ""}.${missed}`);
 }
 
 const transcriptOf = (v) => (v && v.status === "done" ? v.document : "");

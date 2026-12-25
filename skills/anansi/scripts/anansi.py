@@ -68,15 +68,23 @@ def gather_text(args: list[str], file: str | None, browser: str | None = None) -
     if file:
         parts.append(read_links_file(file))
     if browser:
-        name, urls, as_of, locked = browsers.open_tab_urls(browser)
-        err(f"anansi: {len(core.extract_video_ids(' '.join(urls)))} YouTube tab(s) open in {name}")
-        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(as_of))
-        if not locked:
-            err(f"anansi: that list is as of {when}, when {name} last saved it")
-        else:
-            err(f"anansi: that list is as of {when}, because {name} locks its current one while it runs. "
-                "Tabs opened since then are missing and closed ones may be listed; close the browser for the current list.")
-        parts += urls
+        name, read, left_out = browsers.open_tabs(browser)
+
+        def when(t: float) -> str:
+            return time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
+        for tabs in read:
+            where = f"{name}, profile {tabs.profile}" if len(read) + len(left_out) > 1 else name
+            err(f"anansi: {len(core.extract_video_ids(' '.join(tabs.urls)))} YouTube tab(s) open in {where}")
+            if tabs.locked:
+                err(f"anansi: that list is as of {when(tabs.as_of)}, because {name} locks its current one while it "
+                    "runs. Tabs opened since then are missing and closed ones may be listed; close the browser "
+                    "for the current list.")
+            else:
+                err(f"anansi: that list is as of {when(tabs.as_of)}, when {name} last saved it")
+            parts += tabs.urls
+        for profile, saved in left_out:
+            why = "its session file is locked" if saved is None else f"it was last used on {when(saved)}"
+            err(f"anansi: profile {profile} was left out, because {why}")
     if not parts and not browser and not sys.stdin.isatty():
         parts.append(sys.stdin.read())
     return "\n".join(parts)
@@ -102,8 +110,10 @@ def copy_to_clipboard(text: str) -> bool:
     cmd = clipboard_cmd()
     if not cmd:
         return False
+    # Windows `clip` garbles UTF-8, and pastes a byte-order mark as part of the text.
+    encoding = "utf-16-le" if cmd == ["clip"] else "utf-8"
     try:
-        return subprocess.run(cmd, input=text, text=True, encoding="utf-8").returncode == 0
+        return subprocess.run(cmd, input=text, text=True, encoding=encoding, errors="replace").returncode == 0
     except OSError:
         return False
 

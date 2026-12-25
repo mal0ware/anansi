@@ -18,6 +18,9 @@ import re
 import struct
 import sys
 from pathlib import Path
+from typing import NamedTuple
+
+IN_USE = 24 * 3600  # profiles saved this close together count as open together
 
 # Session command ids, from Chromium's session_service_commands.cc.
 CMD_SET_TAB_WINDOW = 0
@@ -185,14 +188,43 @@ def read_tabs(path: Path) -> tuple[list[str], float, bool]:
                       "and left no older one to read; close the browser and try again, or paste the links")
 
 
-def open_tab_urls(browser: str = "auto") -> tuple[str, list[str], float, bool]:
-    """(browser used, URLs of its open tabs, when that list was saved, live file locked?).
-    Raises LookupError when no readable session file is found."""
+class Tabs(NamedTuple):
+    """The tabs of one browser profile."""
+    profile: str      # its folder name, such as "Default" or "Profile 1"
+    urls: list[str]
+    as_of: float      # when the browser saved this list (epoch seconds)
+    locked: bool      # the current list was locked, so this is the one before it
+
+
+def open_tabs(browser: str = "auto") -> tuple[str, list[Tabs], list[tuple[str, float | None]]]:
+    """(browser used, one Tabs for each profile in use, the profiles left out).
+
+    Each profile keeps its own file. One that was last saved over a day before
+    the most recent one is probably closed, so it is left out, with that time;
+    one that is locked with nothing older to read is left out with None.
+    Raises LookupError when there is no readable session file at all."""
     hit = latest_session(browser)
     if hit is None:
         which = "any supported browser" if browser == "auto" else browser
         raise LookupError(f"no open-tab session found for {which} "
                           f"(supported: {', '.join(BROWSERS)})")
-    name, path = hit
-    urls, as_of, locked = read_tabs(path)
-    return name, urls, as_of, locked
+    name, newest = hit
+    latest: dict[Path, Path] = {}  # Sessions folder -> its newest file, most recent first
+    for path in session_files(name):
+        latest.setdefault(path.parent, path)
+    read: list[Tabs] = []
+    left_out: list[tuple[str, float | None]] = []
+    problem = None
+    for folder, path in latest.items():
+        profile, saved = folder.parent.name, path.stat().st_mtime
+        if newest.stat().st_mtime - saved > IN_USE:
+            left_out.append((profile, saved))
+            continue
+        try:
+            read.append(Tabs(profile, *read_tabs(path)))
+        except LookupError as e:
+            problem = e
+            left_out.append((profile, None))
+    if not read:
+        raise problem or LookupError(f"no open-tab session found for {name}")
+    return name, read, left_out

@@ -118,18 +118,22 @@ class Discovery(unittest.TestCase):
         self.assertEqual(b.latest_session("auto"), ("opera-gx", newest_gx))
         self.assertEqual(b.latest_session("chrome")[0], "chrome")
         self.assertIsNone(b.latest_session("brave"))
-        name, urls, as_of, locked = b.open_tab_urls()
-        self.assertEqual((as_of, locked), (200, False))
+        name, read, skipped = b.open_tabs()
+        self.assertEqual([(t.profile, t.as_of, t.locked) for t in read],
+                         [("Default", 200, False), ("gx", 100, False)])
+        self.assertEqual(skipped, [])
+        urls = read[0].urls
         self.assertEqual(name, "opera-gx")
         self.assertEqual(core.extract_video_ids(" ".join(urls)), ["aaaaaaaaaaa", "fffffffffff", "ggggggggggg"])
 
     def test_unknown_format_falls_back_to_url_scan(self):
         self.write("chrome/Default/Sessions/Session_1", b"????" + (YT + "hhhhhhhhhhh").encode(), 1)
-        self.assertEqual(b.open_tab_urls("chrome"), ("chrome", [YT + "hhhhhhhhhhh"], 1, False))
+        self.assertEqual(b.open_tabs("chrome"),
+                         ("chrome", [b.Tabs("Default", [YT + "hhhhhhhhhhh"], 1, False)], []))
 
     def test_nothing_found(self):
         with self.assertRaisesRegex(LookupError, "no open-tab session"):
-            b.open_tab_urls()
+            b.open_tabs()
 
     def test_cli_fetch_from_browser(self):
         self.write("gx/Default/Sessions/Session_1", DATA, 1)
@@ -183,7 +187,7 @@ class Discovery(unittest.TestCase):
     def test_locked_live_file_falls_back_to_the_previous_one(self):
         self.running_chrome()
         self.lock("Session_2")
-        name, urls, as_of, locked = b.open_tab_urls("chrome")
+        name, [(_, urls, as_of, locked)], _ = b.open_tabs("chrome")
         self.assertEqual((name, as_of, locked), ("chrome", 100, True))
         self.assertEqual(core.extract_video_ids(" ".join(urls)), ["aaaaaaaaaaa", "fffffffffff", "ggggggggggg"])
 
@@ -211,6 +215,43 @@ class Discovery(unittest.TestCase):
         self.assertIn("locked", errs)
         self.assertIn("close the browser", errs)
 
+    # Two profiles of one browser, each with windows of its own.
+
+    def two_profiles(self, second_saved: float) -> None:
+        one = session(two_ints(b.CMD_SET_TAB_WINDOW, 1, 1), nav(1, 0, YT + "ppppppppppp"))
+        two = session(two_ints(b.CMD_SET_TAB_WINDOW, 1, 1), nav(1, 0, YT + "qqqqqqqqqqq"))
+        self.write("chrome/Default/Sessions/Session_1", one, 20_000_000)
+        self.write("chrome/Profile 1/Sessions/Session_1", two, second_saved)
+
+    def test_every_profile_in_use_is_read(self):
+        self.two_profiles(second_saved=20_000_000 - 3600)
+        _, read, skipped = b.open_tabs("chrome")
+        self.assertEqual([(t.profile, t.urls) for t in read],
+                         [("Default", [YT + "ppppppppppp"]), ("Profile 1", [YT + "qqqqqqqqqqq"])])
+        self.assertEqual(skipped, [])
+        _, errs = self.fetch_chrome()
+        self.assertIn("1 YouTube tab(s) open in chrome, profile Default", errs)
+        self.assertIn("1 YouTube tab(s) open in chrome, profile Profile 1", errs)
+
+    def test_a_profile_not_used_for_long_is_named_and_left_out(self):
+        self.two_profiles(second_saved=20_000_000 - 40 * 86400)
+        _, read, skipped = b.open_tabs("chrome")
+        self.assertEqual([t.profile for t in read], ["Default"])
+        self.assertEqual(skipped, [("Profile 1", 20_000_000 - 40 * 86400)])
+        _, errs = self.fetch_chrome()
+        self.assertRegex(errs, r"profile Profile 1 was left out.*\d{4}-\d\d-\d\d")
+
+    def test_one_locked_profile_does_not_hide_the_other(self):
+        self.two_profiles(second_saved=20_000_000 - 3600)
+        self.write("chrome/Profile 1/Sessions/Session_9", session(), 20_000_000 - 1800)
+        os.remove(self.root / "chrome/Profile 1/Sessions/Session_1")
+        self.lock("Session_9")
+        _, read, skipped = b.open_tabs("chrome")
+        self.assertEqual([t.profile for t in read], ["Default"])
+        self.assertEqual(skipped, [("Profile 1", None)])
+        _, errs = self.fetch_chrome()
+        self.assertRegex(errs, "profile Profile 1 was left out.*locked")
+
     @unittest.skipUnless(sys.platform.startswith("win"), "Windows file locks")
     def test_a_real_windows_lock(self):
         import ctypes
@@ -224,7 +265,7 @@ class Discovery(unittest.TestCase):
         handle = k32.CreateFileW(str(live), 0x40000000, 0, None, 3, 0, None)  # write, share nothing, open existing
         self.assertNotEqual(handle, wintypes.HANDLE(-1).value)
         self.addCleanup(k32.CloseHandle, handle)
-        self.assertEqual(b.open_tab_urls("chrome")[2:], (100, True))
+        self.assertEqual(b.open_tabs("chrome")[1][0][2:], (100, True))
 
 
 if __name__ == "__main__":

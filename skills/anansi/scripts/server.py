@@ -669,10 +669,14 @@ class Handler(BaseHTTPRequestHandler):
             if browser not in ("auto", *browsers.BROWSERS):
                 return self._json({"error": "unknown browser"}, 400)
             try:
-                name, urls, as_of, locked = browsers.open_tab_urls(browser)
+                name, read, left_out = browsers.open_tabs(browser)
             except (LookupError, OSError) as e:
                 return self._json({"error": str(e)}, 404)
-            self._json({"browser": name, "ids": extract_video_ids(" ".join(urls)), "as_of": as_of, "locked": locked})
+            self._json({"browser": name,
+                        "ids": extract_video_ids(" ".join(u for tabs in read for u in tabs.urls)),
+                        "as_of": min(tabs.as_of for tabs in read),
+                        "locked": any(tabs.locked for tabs in read),
+                        "left_out": [profile for profile, _ in left_out]})
         elif u.path == "/api/download":
             vid, kind = str(b.get("id", "")), str(b.get("kind", ""))
             if not VALID_ID.match(vid) or kind not in ("video", "audio"):

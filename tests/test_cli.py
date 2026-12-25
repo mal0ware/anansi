@@ -132,6 +132,49 @@ class Download(unittest.TestCase):
         self.assertEqual(once.call_count, 1)
 
 
+class Windows(unittest.TestCase):
+    TEXT = "Café 日本 – “test” 🎉\nsecond line\n"
+
+    def copied(self, platform: str, tool: str) -> bytes:
+        """The bytes the clipboard tool gets, worked out the way subprocess does."""
+        got = {}
+
+        def run(cmd, input=None, encoding=None, errors=None, **kw):
+            got.update(cmd=cmd, raw=input.encode(encoding or "utf-8", errors or "strict")
+                       if isinstance(input, str) else input)
+            return mock.Mock(returncode=0)
+        with mock.patch.object(anansi.sys, "platform", platform), \
+                mock.patch.object(anansi.subprocess, "run", run):
+            self.assertTrue(anansi.copy_to_clipboard(self.TEXT))
+        self.assertEqual(got["cmd"], [tool])
+        return got["raw"]
+
+    def test_clip_gets_the_encoding_it_understands(self):
+        # Tried with the real clip.exe on Windows 11: UTF-8 comes out garbled, and a
+        # byte-order mark ends up in the pasted text.
+        self.assertEqual(self.copied("win32", "clip"), self.TEXT.encode("utf-16-le"))
+
+    def test_other_systems_still_get_utf8(self):
+        self.assertEqual(self.copied("darwin", "pbcopy"), self.TEXT.encode("utf-8"))
+
+    def test_half_an_emoji_does_not_stop_the_copy(self):
+        self.TEXT = "half \ud83c"
+        self.assertEqual(self.copied("win32", "clip"), "half ?".encode("utf-16-le"))
+
+    def test_readme_commands_are_real_and_there_is_one_for_powershell(self):
+        import shlex
+        root = Path(__file__).resolve().parent.parent
+        lines = [ln.split(" #")[0].strip() for ln in (root / "README.md").read_text(encoding="utf-8").splitlines()]
+        script = "skills\\anansi\\scripts\\anansi.py"
+        bash = [shlex.split(ln)[1:] for ln in lines if ln.startswith("./anansi ")]
+        shell = [shlex.split(ln.replace("\\", "/"))[2:] for ln in lines if ln.startswith(f"python {script} ")]
+        self.assertTrue((root / script.replace("\\", "/")).is_file())
+        self.assertGreater(len(bash), 5)
+        self.assertGreater(len(shell), 1)
+        for args in bash + shell:
+            anansi.build_parser().parse_args(args)  # exits if the command is not real
+
+
 class ClearErrors(unittest.TestCase):
     """An error says what happened and what to try, and is never a Python traceback."""
 

@@ -84,7 +84,14 @@ git clone https://github.com/mal0ware/anansi.git && cd anansi
 ./anansi doctor              # check python / yt-dlp / ffmpeg
 ```
 
-`--from-browser` finds your open tabs by reading the browser's own session file (`Sessions/Session_*` in the profile folder) for Chromium browsers: Opera GX, Chrome, Brave, Edge, Opera and Vivaldi. It only picks out YouTube video links, and the browser stays untouched.
+On Windows, `./anansi` needs Git Bash. In PowerShell, run the script itself:
+
+```powershell
+python skills\anansi\scripts\anansi.py fetch "https://youtu.be/jNQXAC9IVRw" --clipboard
+python skills\anansi\scripts\anansi.py doctor
+```
+
+`--from-browser` finds your open tabs by reading the browser's own session file (`Sessions/Session_*` in the profile folder) for Chromium browsers: Opera GX, Chrome, Brave, Edge, Opera and Vivaldi. It only picks out YouTube video links, and the browser stays untouched. If you use several profiles, it reads every one used within a day of the latest, and names any it leaves out.
 
 On Windows, a running browser locks that file. anansi then reads the one the browser wrote before it and tells you what time that list is from, so tabs you opened since are missing. Close the browser first to get the current list.
 
