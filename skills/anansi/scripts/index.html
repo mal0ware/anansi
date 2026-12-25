@@ -162,11 +162,13 @@ async function tabsGo() {
   let res;
   try { res = await api("/api/tabs", {}); }
   catch (e) {
-    return toast(e.message === "404" ? "No browser session found (Opera GX, Chrome, Brave, Edge…)."
+    return toast(e.message === "404" ? "No browser session to read. On Windows, close the browser first, or paste the links."
                                      : "Can't reach the anansi server — is it still running?");
   }
-  if (!res.ids.length) return toast(`No YouTube tabs open in ${res.browser}.`);
-  submit(res.ids.map((i) => `v=${i}`).join(" "));
+  const old = res.as_of ? ` as of ${new Date(res.as_of * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : "";
+  if (!res.ids.length) return toast(`No YouTube tabs open in ${res.browser}${old}.`);
+  await submit(res.ids.map((i) => `v=${i}`).join(" "));
+  if (old) toast(`Tabs${old}: ${res.browser} locks its current list while it runs.`);
 }
 
 const transcriptOf = (v) => (v && v.status === "done" ? v.document : "");

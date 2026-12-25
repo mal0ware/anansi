@@ -117,13 +117,14 @@ class Discovery(unittest.TestCase):
         self.assertEqual(b.latest_session("auto"), ("opera-gx", newest_gx))
         self.assertEqual(b.latest_session("chrome")[0], "chrome")
         self.assertIsNone(b.latest_session("brave"))
-        name, urls = b.open_tab_urls()
+        name, urls, as_of = b.open_tab_urls()
+        self.assertIsNone(as_of)  # the live file: nothing to warn about
         self.assertEqual(name, "opera-gx")
         self.assertEqual(core.extract_video_ids(" ".join(urls)), ["aaaaaaaaaaa", "fffffffffff", "ggggggggggg"])
 
     def test_unknown_format_falls_back_to_url_scan(self):
         self.write("chrome/Default/Sessions/Session_1", b"????" + (YT + "hhhhhhhhhhh").encode(), 1)
-        self.assertEqual(b.open_tab_urls("chrome"), ("chrome", [YT + "hhhhhhhhhhh"]))
+        self.assertEqual(b.open_tab_urls("chrome"), ("chrome", [YT + "hhhhhhhhhhh"], None))
 
     def test_nothing_found(self):
         with self.assertRaisesRegex(LookupError, "no open-tab session"):
@@ -151,6 +152,69 @@ class Discovery(unittest.TestCase):
             code = anansi.main(["fetch", "--from-browser", "brave"])
         self.assertEqual(code, 1)
         self.assertIn("no open-tab session found for brave", errs.getvalue())
+
+    # On Windows a running Chromium keeps its live session file locked against
+    # every reader. The file it wrote before that one stays readable.
+
+    def running_chrome(self) -> tuple[Path, Path]:
+        """(live file, previous file); the previous one holds DATA's three YouTube tabs."""
+        self.write("chrome/Default/Sessions/Session_0", session(), 50)
+        old = self.write("chrome/Default/Sessions/Session_1", DATA, 100)
+        return self.write("chrome/Default/Sessions/Session_2", session(), 200), old
+
+    def lock(self, *names: str) -> None:
+        real = Path.read_bytes
+
+        def read(path):
+            if path.name in names:
+                raise PermissionError(13, "Permission denied", str(path))
+            return real(path)
+        p = mock.patch.object(Path, "read_bytes", read)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def fetch_chrome(self) -> tuple[int, str]:
+        errs = io.StringIO()
+        with mock.patch.object(anansi, "ytdlp", side_effect=RuntimeError("stop before fetching")), \
+                redirect_stderr(errs), redirect_stdout(io.StringIO()):
+            return anansi.main(["fetch", "--from-browser", "chrome"]), errs.getvalue()
+
+    def test_locked_live_file_falls_back_to_the_previous_one(self):
+        self.running_chrome()
+        self.lock("Session_2")
+        name, urls, as_of = b.open_tab_urls("chrome")
+        self.assertEqual((name, as_of), ("chrome", 100))
+        self.assertEqual(core.extract_video_ids(" ".join(urls)), ["aaaaaaaaaaa", "fffffffffff", "ggggggggggg"])
+
+    def test_cli_says_how_old_the_list_is(self):
+        self.running_chrome()
+        self.lock("Session_2")
+        _, errs = self.fetch_chrome()
+        self.assertIn("3 YouTube tab(s) open in chrome", errs)
+        self.assertRegex(errs, r"as of \d{4}-\d\d-\d\d \d\d:\d\d")
+
+    def test_everything_locked_is_a_clean_error(self):
+        self.running_chrome()
+        self.lock("Session_0", "Session_1", "Session_2")
+        code, errs = self.fetch_chrome()
+        self.assertEqual(code, 1)
+        self.assertIn("locked", errs)
+        self.assertIn("close the browser", errs)
+
+    @unittest.skipUnless(sys.platform.startswith("win"), "Windows file locks")
+    def test_a_real_windows_lock(self):
+        import ctypes
+        from ctypes import wintypes
+        live, _ = self.running_chrome()
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateFileW.restype = wintypes.HANDLE
+        k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                    wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = k32.CreateFileW(str(live), 0x40000000, 0, None, 3, 0, None)  # write, share nothing, open existing
+        self.assertNotEqual(handle, wintypes.HANDLE(-1).value)
+        self.addCleanup(k32.CloseHandle, handle)
+        self.assertEqual(b.open_tab_urls("chrome")[2], 100)
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -52,8 +53,12 @@ def gather_text(args: list[str], file: str | None, browser: str | None = None) -
     if file:
         parts.append(Path(file).read_text(encoding="utf-8", errors="replace"))
     if browser:
-        name, urls = browsers.open_tab_urls(browser)
+        name, urls, as_of = browsers.open_tab_urls(browser)
         err(f"anansi: {len(core.extract_video_ids(' '.join(urls)))} YouTube tab(s) open in {name}")
+        if as_of is not None:
+            when = time.strftime("%Y-%m-%d %H:%M", time.localtime(as_of))
+            err(f"anansi: that list is as of {when}, because {name} locks its current one while it runs. "
+                "Tabs opened since then are missing and closed ones may be listed; close the browser for the current list.")
         parts += urls
     if not parts and not browser and not sys.stdin.isatty():
         parts.append(sys.stdin.read())

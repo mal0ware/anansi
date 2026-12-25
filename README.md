@@ -86,6 +86,8 @@ git clone https://github.com/mal0ware/anansi.git && cd anansi
 
 `--from-browser` finds your open tabs by reading the browser's own session file (`Sessions/Session_*` in the profile folder) for Chromium browsers: Opera GX, Chrome, Brave, Edge, Opera and Vivaldi. It only picks out YouTube video links, and the browser stays untouched.
 
+On Windows, a running browser locks that file. anansi then reads the one the browser wrote before it and tells you what time that list is from, so tabs you opened since are missing. Close the browser first to get the current list.
+
 Quote URLs in zsh: the `?` in `watch?v=` is a wildcard there.
 
 ## How it's built
