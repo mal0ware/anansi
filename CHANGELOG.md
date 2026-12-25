@@ -23,6 +23,9 @@ Transcripts use English caption tracks only (`en`, `en-orig`, `en-US`, `en-GB`).
 - A document with an empty field, such as a video with no channel, read back with the next header line as its value. The fetch summary showed the channel as `URL: https://...`, and so did `--json` and the web UI.
 - Non-breaking spaces in hand-made captions came through as blank cues and stray padding. They are now treated as ordinary whitespace.
 - A mistyped or unreadable `--file`, an `--out` folder or file that can't be written, a search that never answers, a yt-dlp that won't start, a missing curl and a port that is not a number from 1 to 65535 ended in a Python traceback. Each now says what happened and what to try.
+- On Windows, a download whose title has accents, Japanese or an emoji was saved but reported as a network error. yt-dlp is now asked to write UTF-8 (`--encoding utf-8`, which it marks as experimental).
+- On Windows, an odd byte in yt-dlp's error text hid the real reason.
+- Open tabs always come with the time the browser saved that list. A list left behind by a browser that no longer writes it was shown as if it were current.
 - In `anansi web`, an unexpected error, such as a title holding half an emoji, could leave a video or download running for good. Every job now ends, and says why.
 - A full disk during a download was reported as a network error.
 - `anansi web` finds or downloads yt-dlp again if it goes missing while it runs.
@@ -52,4 +55,4 @@ The fixtures cover:
 - downloads: merged video progress through video, audio and merging stages, audio with a unicode file name, a 403 retried then succeeding, a 403 giving up after three tries, video without ffmpeg, and a private video
 - the CLI end to end (summary lines, `--json`, `--stdout`, `--out`, `--clipboard`, `--file`, the cache, exit codes) and the web UI's job queue
 
-Not covered yet: the HTTP handlers of the web UI, the macOS login item, clipboard tools, and the yt-dlp bootstrap and self-update beyond checking that they cannot reach the network in tests. On Windows, `download` reads yt-dlp's `FILE` line as UTF-8; if yt-dlp writes cp1252 to the pipe, a non-ASCII title could break the path. Passing `--encoding utf-8` to yt-dlp might fix that, but yt-dlp marks that option experimental, so it is left for a test on a real Windows machine.
+Not covered yet: the HTTP handlers of the web UI, the macOS login item, clipboard tools, and the yt-dlp bootstrap and self-update beyond checking that they cannot reach the network in tests.

@@ -9,6 +9,7 @@ import os
 import struct
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -117,14 +118,14 @@ class Discovery(unittest.TestCase):
         self.assertEqual(b.latest_session("auto"), ("opera-gx", newest_gx))
         self.assertEqual(b.latest_session("chrome")[0], "chrome")
         self.assertIsNone(b.latest_session("brave"))
-        name, urls, as_of = b.open_tab_urls()
-        self.assertIsNone(as_of)  # the live file: nothing to warn about
+        name, urls, as_of, locked = b.open_tab_urls()
+        self.assertEqual((as_of, locked), (200, False))
         self.assertEqual(name, "opera-gx")
         self.assertEqual(core.extract_video_ids(" ".join(urls)), ["aaaaaaaaaaa", "fffffffffff", "ggggggggggg"])
 
     def test_unknown_format_falls_back_to_url_scan(self):
         self.write("chrome/Default/Sessions/Session_1", b"????" + (YT + "hhhhhhhhhhh").encode(), 1)
-        self.assertEqual(b.open_tab_urls("chrome"), ("chrome", [YT + "hhhhhhhhhhh"], None))
+        self.assertEqual(b.open_tab_urls("chrome"), ("chrome", [YT + "hhhhhhhhhhh"], 1, False))
 
     def test_nothing_found(self):
         with self.assertRaisesRegex(LookupError, "no open-tab session"):
@@ -182,8 +183,8 @@ class Discovery(unittest.TestCase):
     def test_locked_live_file_falls_back_to_the_previous_one(self):
         self.running_chrome()
         self.lock("Session_2")
-        name, urls, as_of = b.open_tab_urls("chrome")
-        self.assertEqual((name, as_of), ("chrome", 100))
+        name, urls, as_of, locked = b.open_tab_urls("chrome")
+        self.assertEqual((name, as_of, locked), ("chrome", 100, True))
         self.assertEqual(core.extract_video_ids(" ".join(urls)), ["aaaaaaaaaaa", "fffffffffff", "ggggggggggg"])
 
     def test_cli_says_how_old_the_list_is(self):
@@ -192,6 +193,15 @@ class Discovery(unittest.TestCase):
         _, errs = self.fetch_chrome()
         self.assertIn("3 YouTube tab(s) open in chrome", errs)
         self.assertRegex(errs, r"as of \d{4}-\d\d-\d\d \d\d:\d\d")
+        self.assertIn("locks its current one", errs)
+
+    def test_cli_gives_the_date_of_a_readable_list_too(self):
+        # A browser that has stopped writing these files leaves an old, readable one behind.
+        old = time.mktime((2026, 12, 5, 9, 12, 0, 0, 0, -1))
+        self.write("chrome/Default/Sessions/Session_1", DATA, old)
+        _, errs = self.fetch_chrome()
+        self.assertIn("as of 2026-12-05 09:12", errs)
+        self.assertNotIn("locks", errs)
 
     def test_everything_locked_is_a_clean_error(self):
         self.running_chrome()
@@ -214,7 +224,7 @@ class Discovery(unittest.TestCase):
         handle = k32.CreateFileW(str(live), 0x40000000, 0, None, 3, 0, None)  # write, share nothing, open existing
         self.assertNotEqual(handle, wintypes.HANDLE(-1).value)
         self.addCleanup(k32.CloseHandle, handle)
-        self.assertEqual(b.open_tab_urls("chrome")[2], 100)
+        self.assertEqual(b.open_tab_urls("chrome")[2:], (100, True))
 
 
 if __name__ == "__main__":

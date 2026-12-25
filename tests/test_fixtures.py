@@ -467,6 +467,29 @@ class Downloads(OfflineCase):
         self.assertEqual(out, "✗ https://www.youtube.com/watch?v=PrivateVid1: video unavailable\n")
 
 
+class OldEncoding(unittest.TestCase):
+    """yt-dlp on Windows writes to a pipe in the older Windows encoding."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        fake = fakeyt.OldEncodingYtDlp()
+        for p in (mock.patch.dict("os.environ", {"XDG_CACHE_HOME": folder.name}),
+                  mock.patch.object(core.subprocess, "Popen", fake.popen),
+                  mock.patch.object(core.subprocess, "run", fake.run)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_a_download_with_an_accented_title_is_found(self):
+        path = core.download_media("yt-dlp", "abcdefghijk", "audio", self.root)
+        self.assertEqual(path.name, fakeyt.OldEncodingYtDlp.NAME)
+
+    def test_an_odd_byte_in_the_error_does_not_hide_the_reason(self):
+        with self.assertRaisesRegex(RuntimeError, "bot"):
+            core.fetch_document("yt-dlp", "abcdefghijk")
+
+
 # ─── Web UI engine (App) ────────────────────────────────────────────────────
 
 class WebApp(OfflineCase):

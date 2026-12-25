@@ -24,10 +24,12 @@ fall through to something real.
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 WATCH = FIXTURES / "watch"
@@ -186,3 +188,33 @@ def long_json3(seconds: int = 3 * 3600, step_ms: int = 2400) -> dict:
         i += 1
     return {"wireMagic": "pb3", "pens": [{}], "wsWinStyles": [{}, {"mhModeHint": 2}],
             "wpWinPositions": [{}, {"apPoint": 6}], "events": events}
+
+
+class OldEncodingYtDlp:
+    """yt-dlp as it writes to a pipe on Windows: in the older Windows encoding, dropping
+    what does not fit, unless --encoding is given. The bytes are decoded the way subprocess
+    would decode them for the caller, so a wrong or missing encoding shows."""
+
+    NAME = "Café 日本 – test [abcdefghijk].m4a"  # yt-dlp 2026.12.12 printed "Caf\xe9  \x96 test"
+
+    @staticmethod
+    def _bytes(cmd, text: str) -> bytes:
+        return text.encode(_opt(cmd, "--encoding", "cp1252"), "ignore")
+
+    @staticmethod
+    def _decoded(raw: bytes, kwargs) -> str | None:
+        try:
+            return raw.decode(kwargs.get("encoding") or "cp1252", kwargs.get("errors") or "strict")
+        except UnicodeDecodeError:
+            return None  # on Windows subprocess loses the whole stream this way
+
+    def run(self, cmd, **kwargs):
+        # 0x81 has no meaning in the older encoding.
+        raw = b"\x81\n" + self._bytes(cmd, "ERROR: [youtube] x: Sign in to confirm you’re not a bot\n")
+        return subprocess.CompletedProcess(cmd, 1, "", self._decoded(raw, kwargs))
+
+    def popen(self, cmd, **kwargs):
+        path = Path(_opt(cmd, "--paths")) / self.NAME
+        path.write_bytes(b"audio")
+        out = self._decoded(self._bytes(cmd, f"PROG 100.0%\nFILE {path}\n"), kwargs)
+        return SimpleNamespace(stdout=io.StringIO(out), stderr=io.StringIO(""), returncode=0, wait=lambda: 0)

@@ -374,6 +374,11 @@ def clean_old_media(media_root: Path) -> None:
 
 # ─── Fetch & download ───────────────────────────────────────────────────────
 
+# On Windows yt-dlp writes to a pipe in the older Windows encoding and drops the
+# letters that do not fit, so a path it prints may not be the file it saved.
+UTF8 = ("--encoding", "utf-8")
+
+
 def fetch_document(ytdlp: str, vid: str) -> str:
     """Fetch one video's metadata + English subtitles and compose its document.
     Raises RuntimeError with a human-readable reason on failure."""
@@ -381,7 +386,7 @@ def fetch_document(ytdlp: str, vid: str) -> str:
     make_folder(work_root)
     workdir = Path(tempfile.mkdtemp(prefix=f"{vid}-", dir=work_root))
     try:
-        cmd = [ytdlp, f"https://www.youtube.com/watch?v={vid}",
+        cmd = [ytdlp, f"https://www.youtube.com/watch?v={vid}", *UTF8,
                "--no-playlist", "--no-progress", "--no-warnings", "--skip-download",
                "--write-info-json", "--write-subs", "--write-auto-subs",
                "--sub-langs", ",".join(SUB_LANGS), "--sub-format", "json3",
@@ -389,7 +394,8 @@ def fetch_document(ytdlp: str, vid: str) -> str:
                "--ignore-errors",
                "--paths", str(workdir), "--output", "%(id)s.%(ext)s"]
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            r = subprocess.run(cmd, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=180)
         except subprocess.TimeoutExpired:
             raise RuntimeError("timed out") from None
         except OSError as e:
@@ -453,7 +459,7 @@ def _download_once(ytdlp: str, vid: str, kind: str, outdir: Path, ffmpeg: bool, 
         fmt = FORMAT_AUDIO
     else:
         fmt = FORMAT_MERGED if ffmpeg else FORMAT_SINGLE
-    cmd = [ytdlp, f"https://www.youtube.com/watch?v={vid}",
+    cmd = [ytdlp, f"https://www.youtube.com/watch?v={vid}", *UTF8,
            "--no-playlist", "--no-warnings", "--newline", "--progress",
            "--progress-template", "download:PROG %(progress._percent_str)s",
            "--windows-filenames", "--format", fmt,
@@ -663,10 +669,10 @@ class Handler(BaseHTTPRequestHandler):
             if browser not in ("auto", *browsers.BROWSERS):
                 return self._json({"error": "unknown browser"}, 400)
             try:
-                name, urls, as_of = browsers.open_tab_urls(browser)
+                name, urls, as_of, locked = browsers.open_tab_urls(browser)
             except (LookupError, OSError) as e:
                 return self._json({"error": str(e)}, 404)
-            self._json({"browser": name, "ids": extract_video_ids(" ".join(urls)), "as_of": as_of})
+            self._json({"browser": name, "ids": extract_video_ids(" ".join(urls)), "as_of": as_of, "locked": locked})
         elif u.path == "/api/download":
             vid, kind = str(b.get("id", "")), str(b.get("kind", ""))
             if not VALID_ID.match(vid) or kind not in ("video", "audio"):

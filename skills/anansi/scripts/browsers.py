@@ -163,14 +163,16 @@ def _tab_urls(data: bytes) -> list[str]:
         return [m.group().decode() for m in URL_RE.finditer(data)]
 
 
-def read_tabs(path: Path) -> tuple[list[str], float | None]:
-    """(open tab URLs, snapshot time) from the session file at `path`.
+def read_tabs(path: Path) -> tuple[list[str], float, bool]:
+    """(open tab URLs, when that list was saved, live file locked?) from the session file at `path`.
 
     On Windows a running Chromium browser keeps its live session file locked
     against all readers, and leaves the one it wrote before that readable. So
-    fall back to the newest readable file in the same folder, and return its
-    time (epoch seconds) so the caller can say how old the list is. The time
-    is None when the live file was read."""
+    fall back to the newest readable file in the same folder.
+
+    The time (epoch seconds) always comes back, so the caller can say how old
+    the list is: a browser that stops writing these files leaves an old one
+    behind that still reads fine."""
     older = sorted((p for p in path.parent.glob("Session_*") if p != path and p.is_file()),
                    key=lambda p: p.stat().st_mtime, reverse=True)
     for candidate in [path, *older]:
@@ -178,13 +180,13 @@ def read_tabs(path: Path) -> tuple[list[str], float | None]:
             data = candidate.read_bytes()
         except PermissionError:
             continue
-        return _tab_urls(data), (None if candidate == path else candidate.stat().st_mtime)
+        return _tab_urls(data), candidate.stat().st_mtime, candidate != path
     raise LookupError("the browser has its session file locked (Windows does this while it's open) "
                       "and left no older one to read; close the browser and try again, or paste the links")
 
 
-def open_tab_urls(browser: str = "auto") -> tuple[str, list[str], float | None]:
-    """(browser used, URLs of its open tabs, snapshot time or None if live).
+def open_tab_urls(browser: str = "auto") -> tuple[str, list[str], float, bool]:
+    """(browser used, URLs of its open tabs, when that list was saved, live file locked?).
     Raises LookupError when no readable session file is found."""
     hit = latest_session(browser)
     if hit is None:
@@ -192,5 +194,5 @@ def open_tab_urls(browser: str = "auto") -> tuple[str, list[str], float | None]:
         raise LookupError(f"no open-tab session found for {which} "
                           f"(supported: {', '.join(BROWSERS)})")
     name, path = hit
-    urls, as_of = read_tabs(path)
-    return name, urls, as_of
+    urls, as_of, locked = read_tabs(path)
+    return name, urls, as_of, locked

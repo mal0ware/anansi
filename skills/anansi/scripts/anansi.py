@@ -68,10 +68,12 @@ def gather_text(args: list[str], file: str | None, browser: str | None = None) -
     if file:
         parts.append(read_links_file(file))
     if browser:
-        name, urls, as_of = browsers.open_tab_urls(browser)
+        name, urls, as_of, locked = browsers.open_tab_urls(browser)
         err(f"anansi: {len(core.extract_video_ids(' '.join(urls)))} YouTube tab(s) open in {name}")
-        if as_of is not None:
-            when = time.strftime("%Y-%m-%d %H:%M", time.localtime(as_of))
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(as_of))
+        if not locked:
+            err(f"anansi: that list is as of {when}, when {name} last saved it")
+        else:
             err(f"anansi: that list is as of {when}, because {name} locks its current one while it runs. "
                 "Tabs opened since then are missing and closed ones may be listed; close the browser for the current list.")
         parts += urls
