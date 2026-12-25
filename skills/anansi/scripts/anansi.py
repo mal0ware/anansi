@@ -47,11 +47,25 @@ def ytdlp() -> str:
 
 # ─── Input & output helpers ─────────────────────────────────────────────────
 
+def read_links_file(file: str) -> str:
+    p = Path(file)
+    try:
+        raw = p.read_bytes()
+    except OSError:
+        why = ("that is a folder" if p.is_dir()
+               else "there is no file with that name" if not p.exists()
+               else "this account isn't allowed to open it, or another program holds it")
+        raise RuntimeError(f"can't read {file}: {why}. Check the path, or paste the links instead.") from None
+    # Windows PowerShell's ">" writes UTF-16 with a byte order mark.
+    enc = "utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+    return raw.decode(enc, errors="replace")
+
+
 def gather_text(args: list[str], file: str | None, browser: str | None = None) -> str:
     """Links come from arguments, a file, open browser tabs, or piped stdin."""
     parts = list(args)
     if file:
-        parts.append(Path(file).read_text(encoding="utf-8", errors="replace"))
+        parts.append(read_links_file(file))
     if browser:
         name, urls, as_of = browsers.open_tab_urls(browser)
         err(f"anansi: {len(core.extract_video_ids(' '.join(urls)))} YouTube tab(s) open in {name}")
@@ -138,7 +152,7 @@ def cmd_fetch(a) -> int:
     ok = [r for r in results if r["status"] == "ok"]
     if a.out:
         out = Path(a.out).expanduser()
-        out.mkdir(parents=True, exist_ok=True)
+        core.make_folder(out)
         for r in ok:
             p = out / f"{safe_filename(r['title'] or r['id'])} [{r['id']}].txt"
             p.write_text(r["document"], encoding="utf-8")
@@ -170,8 +184,12 @@ def cmd_fetch(a) -> int:
 
 def cmd_search(a) -> int:
     yt = ytdlp()
-    r = subprocess.run([yt, f"ytsearch{a.n}:{a.query}", "-J", "--flat-playlist", "--no-warnings"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    try:
+        r = subprocess.run([yt, f"ytsearch{a.n}:{a.query}", "-J", "--flat-playlist", "--no-warnings"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("YouTube did not answer the search within two minutes. "
+                           "Check the connection and try again.") from None
     if r.returncode != 0:
         err(core.classify_stderr(r.stderr))
         return 1
@@ -204,7 +222,7 @@ def cmd_download(a) -> int:
     out = Path(a.out).expanduser()
     if kind == "video" and not shutil.which("ffmpeg"):
         err("note: ffmpeg not found — falling back to a single-file mp4 (lower quality, may fail). "
-            "macOS: brew install ffmpeg")
+            f"To fix: {core.install_hint('ffmpeg')}")
     failures = 0
     for vid in ids:
         last = [-10.0]
@@ -269,9 +287,9 @@ def cmd_doctor(a) -> int:
     checks = [
         ("python", sys.version.split()[0], True),
         ("yt-dlp", yt or "not yet downloaded (fetched automatically on first use)", True),
-        ("ffmpeg", shutil.which("ffmpeg") or "MISSING — needed for full-quality video (macOS: brew install ffmpeg)",
+        ("ffmpeg", shutil.which("ffmpeg") or f"MISSING — needed for full-quality video ({core.install_hint('ffmpeg')})",
          bool(shutil.which("ffmpeg"))),
-        ("deno", shutil.which("deno") or "missing — optional; lets yt-dlp see every format (brew install deno)",
+        ("deno", shutil.which("deno") or f"missing — optional; lets yt-dlp see every format ({core.install_hint('deno')})",
          bool(shutil.which("deno"))),
         ("clipboard", " ".join(clipboard_cmd() or ["unavailable"]), clipboard_cmd() is not None),
         ("cache", str(core.cache_dir()), True),

@@ -221,6 +221,25 @@ def cache_write_doc(vid: str, doc: str) -> None:
         pass
 
 
+def install_hint(tool: str) -> str:
+    """How to install a helper program on this system."""
+    if sys.platform == "darwin":
+        return f"brew install {tool}"
+    if sys.platform.startswith("win"):
+        ids = {"yt-dlp": "yt-dlp.yt-dlp", "ffmpeg": "Gyan.FFmpeg", "deno": "DenoLand.Deno"}
+        return f"winget install {ids[tool]}"
+    return f"install {tool} with your package manager"
+
+
+def make_folder(path: Path) -> None:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        why = ("that is a file, not a folder" if path.is_file()
+               else "the folder can't be made there")
+        raise RuntimeError(f"can't save into {path}: {why}. Choose another folder.") from None
+
+
 def ytdlp_asset() -> str:
     if sys.platform == "darwin":
         return "yt-dlp_macos"
@@ -243,11 +262,15 @@ def ensure_ytdlp(log=print) -> str:
     log(f"yt-dlp not found — downloading {url}")
     tmp = local.with_suffix(".part")
     # curl rather than urllib: python.org builds on macOS often lack CA certs.
-    r = subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", str(tmp), url])
+    try:
+        r = subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", str(tmp), url])
+    except OSError:
+        raise RuntimeError("anansi downloads yt-dlp with curl, and curl is not on this computer. "
+                           f"Get yt-dlp yourself instead: {install_hint('yt-dlp')}") from None
     if r.returncode != 0 or not tmp.is_file() or tmp.stat().st_size < 1_000_000:
         tmp.unlink(missing_ok=True)
         raise RuntimeError("could not download yt-dlp (no network?). "
-                           "Install it yourself with: brew install yt-dlp")
+                           f"Install it yourself: {install_hint('yt-dlp')}")
     tmp.chmod(0o755)
     tmp.replace(local)
     (local.parent / ".last-update-check").touch()
@@ -264,7 +287,10 @@ def maybe_self_update(ytdlp: str) -> None:
             return
     except OSError:
         pass
-    subprocess.run([ytdlp, "-U"], capture_output=True, timeout=300)
+    try:
+        subprocess.run([ytdlp, "-U"], capture_output=True, timeout=300)
+    except (OSError, subprocess.SubprocessError):
+        pass  # the copy we have still works; tomorrow tries again
     stamp.touch()
 
 
@@ -332,7 +358,7 @@ def download_media(ytdlp: str, vid: str, kind: str, outdir: Path, on_progress=No
     return the file path. on_progress(percent, stage) is called as it goes.
     Raises RuntimeError with a human-readable reason on failure."""
     report = on_progress or (lambda pct, stage: None)
-    outdir.mkdir(parents=True, exist_ok=True)
+    make_folder(outdir)
     ffmpeg = shutil.which("ffmpeg") is not None
     for _ in range(DOWNLOAD_ATTEMPTS):
         path, err = _download_once(ytdlp, vid, kind, outdir, ffmpeg, report)
@@ -347,7 +373,7 @@ def download_media(ytdlp: str, vid: str, kind: str, outdir: Path, on_progress=No
     if kind == "video" and not ffmpeg and "Requested format is not available" in err:
         # YouTube mostly serves separate video/audio streams now; joining
         # them needs ffmpeg.
-        msg = "video needs ffmpeg — install it (macOS: brew install ffmpeg), no restart needed"
+        msg = f"video needs ffmpeg — {install_hint('ffmpeg')}. No restart needed"
     raise RuntimeError(msg)
 
 
@@ -534,6 +560,7 @@ class Handler(BaseHTTPRequestHandler):
             ids = [i for i in q.get("ids", [""])[0].split(",") if VALID_ID.match(i)]
             snap = self.app.snapshot(ids)
             snap["ffmpeg"] = self.app.has_ffmpeg
+            snap["ffmpeg_hint"] = install_hint("ffmpeg")
             self._json(snap)
         elif u.path == "/api/file":
             self._send_file(q.get("id", [""])[0], q.get("kind", [""])[0])
@@ -613,7 +640,7 @@ def serve(port: int, open_browser: bool = True) -> int:
     Handler.port = port
     server.daemon_threads = True
     print(f"anansi web → {url}   (yt-dlp: {ytdlp}; ffmpeg: "
-          f"{'yes' if Handler.app.has_ffmpeg else 'MISSING — video downloads need it (macOS: brew install ffmpeg)'})")
+          f"{'yes' if Handler.app.has_ffmpeg else 'MISSING — video downloads need it: ' + install_hint('ffmpeg')})")
     print("Ctrl+C to stop.")
     if open_browser:
         threading.Timer(0.4, webbrowser.open, args=(url,)).start()

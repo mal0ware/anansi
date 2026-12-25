@@ -120,7 +120,7 @@ let ids = store.get("anansi.ids", []);
 let videos = {};          // id -> server state
 let downloads = {};       // "id:kind" -> server state
 const wanted = new Set(); // "id:kind" downloads the user asked for and hasn't received yet
-let pollTimer = null, autoCopyArmed = false, ffmpeg = true;
+let pollTimer = null, autoCopyArmed = false, ffmpeg = true, ffmpegHint = "";
 
 $("autocopy").checked = store.get("anansi.autocopy", true);
 $("autocopy").onchange = (e) => store.set("anansi.autocopy", e.target.checked);
@@ -217,6 +217,7 @@ async function poll() {
   try {
     const s = await api(`/api/status?ids=${ids.join(",")}`);
     ffmpeg = s.ffmpeg;
+    ffmpegHint = s.ffmpeg_hint;
     for (const v of s.videos) videos[v.id] = v;
     downloads = s.downloads;
   } catch { /* server restarting — keep last view, retry */ }
@@ -258,7 +259,7 @@ function render() {
   lastSig = sig;
   $("empty").hidden = ids.length > 0;
   $("bar").hidden = ids.length === 0;
-  $("pill").textContent = ffmpeg ? "local · full-quality video" : "no ffmpeg — video needs: brew install ffmpeg";
+  $("pill").textContent = ffmpeg ? "local · full-quality video" : `no ffmpeg — for video: ${ffmpegHint}`;
   const done = ids.filter((i) => videos[i]?.status === "done").length;
   const errs = ids.filter((i) => videos[i]?.status === "error").length;
   $("summary").textContent = `${done}/${ids.length} ready` + (errs ? ` · ${errs} failed` : "");

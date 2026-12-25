@@ -46,7 +46,7 @@ For several videos, fetch them all in one call; they download in parallel.
 
 - `rate-limited by YouTube (429)` or `sign-in check (bot detection)`: YouTube is throttling this network. Tell the user; suggest waiting or another network. Don't retry in a loop.
 - `video unavailable`: private, removed, members-only, region-locked or age-restricted (the reason then says so).
-- `video needs ffmpeg`: suggest `brew install ffmpeg` (macOS) / their package manager; audio downloads work without it.
+- `video needs ffmpeg`: pass on the install command it names; audio downloads work without it.
 - Anything else: run `doctor` and report what it shows.
 
 ## Boundaries

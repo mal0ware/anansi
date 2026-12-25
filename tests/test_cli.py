@@ -4,6 +4,7 @@ Run:  python3 -m unittest discover -s tests
 """
 
 import io
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -129,6 +130,76 @@ class Download(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "video unavailable"):
                 core.download_media("yt", "dQw4w9WgXcQ", "video", Path("/tmp"))
         self.assertEqual(once.call_count, 1)
+
+
+class ClearErrors(unittest.TestCase):
+    """An error says what happened and what to try, and is never a Python traceback."""
+
+    def run_cli(self, *argv):
+        out, errs = io.StringIO(), io.StringIO()
+        with mock.patch.object(anansi, "ytdlp", return_value="yt"), redirect_stdout(out), redirect_stderr(errs):
+            code = anansi.main(list(argv))
+        return code, out.getvalue() + errs.getvalue()
+
+    def test_links_file_that_is_not_there(self):
+        with tempfile.TemporaryDirectory() as d:
+            code, text = self.run_cli("fetch", "--file", str(Path(d) / "nothere.txt"))
+        self.assertEqual(code, 1)
+        self.assertIn("nothere.txt", text)
+        self.assertIn("there is no file with that name", text)
+
+    def test_links_file_that_is_a_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            code, text = self.run_cli("fetch", "--file", d)
+        self.assertEqual(code, 1)
+        self.assertIn("that is a folder", text)
+
+    def test_links_file_saved_as_utf16(self):  # Windows PowerShell's ">" writes these
+        for enc in ("utf-16", "utf-8-sig"):
+            with tempfile.TemporaryDirectory() as d:
+                f = Path(d) / "links.txt"
+                f.write_text("https://youtu.be/abcdefghijk\n", encoding=enc)
+                self.assertEqual(core.extract_video_ids(anansi.gather_text([], str(f))), ["abcdefghijk"], enc)
+
+    def test_out_that_is_a_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "afile"
+            f.write_text("x")
+            with mock.patch.object(core, "cache_read_doc", return_value=DOC):
+                code, text = self.run_cli("fetch", "dQw4w9WgXcQ https://youtu.be/dQw4w9WgXcQ", "--out", str(f))
+            self.assertEqual(code, 1)
+            self.assertIn("can't save into", text)
+            code, text = self.run_cli("download", "https://youtu.be/dQw4w9WgXcQ", "--audio", "--out", str(f))
+            self.assertEqual(code, 1)
+            self.assertIn("can't save into", text)
+
+    def test_search_that_never_answers(self):
+        with mock.patch.object(anansi.subprocess, "run", side_effect=subprocess.TimeoutExpired("yt", 120)):
+            code, text = self.run_cli("search", "cats")
+        self.assertEqual(code, 1)
+        self.assertIn("did not answer", text)
+        self.assertIn("try again", text)
+
+    def test_missing_curl_is_named(self):
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(core.shutil, "which", return_value=None), \
+                mock.patch.object(core, "cache_dir", return_value=Path(d)), \
+                mock.patch.object(core.subprocess, "run", side_effect=FileNotFoundError("curl")):
+            with self.assertRaisesRegex(RuntimeError, "curl"):
+                core.ensure_ytdlp(log=lambda m: None)
+
+    def test_install_advice_fits_the_system(self):
+        for system, want in (("darwin", "brew install ffmpeg"), ("win32", "winget install Gyan.FFmpeg"),
+                             ("linux", "package manager")):
+            with mock.patch.object(core.sys, "platform", system):
+                self.assertIn(want, core.install_hint("ffmpeg"), system)
+
+    def test_daily_update_that_hangs_is_quiet(self):
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(core, "cache_dir", return_value=Path(d)), \
+                mock.patch.object(core.subprocess, "run", side_effect=subprocess.TimeoutExpired("yt", 300)):
+            (Path(d) / "bin").mkdir()
+            core.maybe_self_update(str(Path(d) / "bin" / "yt-dlp"))  # must not raise
 
 
 if __name__ == "__main__":

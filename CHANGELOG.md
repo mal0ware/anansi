@@ -22,6 +22,9 @@ Transcripts use English caption tracks only (`en`, `en-orig`, `en-US`, `en-GB`).
 - Age-restricted videos were reported as a bot check ("try another network"). They are now reported as `video unavailable (age-restricted)`.
 - A document with an empty field, such as a video with no channel, read back with the next header line as its value. The fetch summary showed the channel as `URL: https://...`, and so did `--json` and the web UI.
 - Non-breaking spaces in hand-made captions came through as blank cues and stray padding. They are now treated as ordinary whitespace.
+- A mistyped or unreadable `--file`, an `--out` that is not a folder, a search that never answers and a missing curl ended in a Python traceback. Each now says what happened and what to try.
+- A links file saved by Windows PowerShell's `>` (UTF-16) was read as having no links.
+- Install advice was always Homebrew's. On Windows it now names the `winget` command, and on Linux the package manager.
 - `--from-browser` and the web page's tab button crashed or failed on Windows while the browser was open, because Chromium locks its live session file there. The previous session file is now read instead, with a note saying what time it is from. If there is none, the error says to close the browser or paste the links.
 - Text is only read as a video link when it points at a YouTube host. `https://example.com/live/dashboard-overview` used to count as a video, which mattered for `--from-browser`. A lone `v=<id>` still counts, because the web page sends ids that way.
 
