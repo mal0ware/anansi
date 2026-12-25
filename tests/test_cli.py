@@ -158,7 +158,7 @@ class ClearErrors(unittest.TestCase):
         for enc in ("utf-16", "utf-8-sig"):
             with tempfile.TemporaryDirectory() as d:
                 f = Path(d) / "links.txt"
-                f.write_text("https://youtu.be/abcdefghijk\n", encoding=enc)
+                f.write_text("v=abcdefghijk\n", encoding=enc)  # a bare id is lost if the mark stays
                 self.assertEqual(core.extract_video_ids(anansi.gather_text([], str(f))), ["abcdefghijk"], enc)
 
     def test_out_that_is_a_file(self):
@@ -193,6 +193,76 @@ class ClearErrors(unittest.TestCase):
                              ("linux", "package manager")):
             with mock.patch.object(core.sys, "platform", system):
                 self.assertIn(want, core.install_hint("ffmpeg"), system)
+
+    def test_links_file_in_a_locked_folder(self):  # even asking "is it a folder?" is refused there
+        with mock.patch.object(Path, "read_bytes", side_effect=PermissionError(13, "Access is denied")), \
+                mock.patch.object(Path, "stat", side_effect=PermissionError(13, "Access is denied")):
+            code, text = self.run_cli("fetch", "--file", "locked/links.txt")
+        self.assertEqual(code, 1)
+        self.assertIn("isn't allowed to open it", text)
+
+    def test_ytdlp_that_will_not_start(self):
+        broken = OSError(8, "Exec format error")
+        for argv in (("search", "cats"), ("fetch", "https://youtu.be/dQw4w9WgXcQ", "--refresh"),
+                     ("download", "https://youtu.be/dQw4w9WgXcQ", "--audio")):
+            with tempfile.TemporaryDirectory() as d, \
+                    mock.patch.object(core, "cache_dir", return_value=Path(d)), \
+                    mock.patch.object(core.subprocess, "run", side_effect=broken), \
+                    mock.patch.object(core.subprocess, "Popen", side_effect=broken):
+                extra = ("--out", d) if argv[0] == "download" else ()
+                code, text = self.run_cli(*argv, *extra)
+            self.assertEqual(code, 1, argv)
+            self.assertIn("yt-dlp won't start", text, argv)
+            self.assertNotIn("network error", text, argv)
+
+    def test_own_ytdlp_copy_is_replaced_by_deleting_it(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(core, "cache_dir", return_value=Path(d)):
+            own = str(Path(d) / "bin" / "yt-dlp")
+            self.assertIn(f"Delete {own}", core.cannot_start(own))
+        self.assertIn(core.install_hint("yt-dlp"), core.cannot_start("/usr/bin/yt-dlp"))
+
+    def test_one_file_that_cannot_be_written(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(core, "cache_read_doc", return_value=DOC), \
+                mock.patch.object(Path, "write_text", side_effect=PermissionError(13, "Permission denied")):
+            code, text = self.run_cli("fetch", "https://youtu.be/dQw4w9WgXcQ", "--out", d)
+        self.assertEqual(code, 1)
+        self.assertIn("can't write", text)
+        self.assertIn("another program may have it open", text)
+
+    def test_cache_folder_that_is_a_file(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(core.shutil, "which", return_value=None):
+            f = Path(d) / "anansi"
+            f.write_text("x")
+            with mock.patch.object(core, "cache_dir", return_value=f), self.assertRaisesRegex(RuntimeError, "can't save into"):
+                core.ensure_ytdlp(log=lambda m: None)
+
+    def test_port_setting_that_is_not_a_number(self):
+        out, errs = io.StringIO(), io.StringIO()
+        with mock.patch.dict(core.os.environ, {"ANANSI_PORT": "abc"}), redirect_stdout(out), redirect_stderr(errs):
+            self.assertEqual(core.default_port(), core.DEFAULT_PORT)
+        self.assertIn("ANANSI_PORT", errs.getvalue())
+
+    def test_any_other_system_error_is_a_sentence(self):
+        with mock.patch.object(anansi, "cmd_fetch", side_effect=OSError(28, "No space left on device")):
+            code, text = self.run_cli("fetch", "x")
+        self.assertEqual(code, 1)
+        self.assertIn("No space left on device", text)
+
+    def test_ffmpeg_advice_says_when_to_start_again(self):
+        # winget adds a folder to PATH, which a running program does not see.
+        for system, want in (("win32", "new window"), ("darwin", "No restart needed")):
+            with mock.patch.object(core.sys, "platform", system), mock.patch.object(core.shutil, "which", return_value=None), \
+                    mock.patch.object(core, "_download_once", return_value=(None, "Requested format is not available")), \
+                    tempfile.TemporaryDirectory() as d, self.assertRaisesRegex(RuntimeError, want):
+                core.download_media("yt", "dQw4w9WgXcQ", "video", Path(d))
+
+    def test_second_web_server_does_not_share_the_port(self):
+        first = core.WebServer(("127.0.0.1", 0), core.Handler)
+        try:
+            with self.assertRaises(OSError):
+                core.WebServer(("127.0.0.1", first.server_address[1]), core.Handler).server_close()
+        finally:
+            first.server_close()
 
     def test_daily_update_that_hangs_is_quiet(self):
         with tempfile.TemporaryDirectory() as d, \

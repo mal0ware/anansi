@@ -231,11 +231,18 @@ def install_hint(tool: str) -> str:
     return f"install {tool} with your package manager"
 
 
+def cannot_start(ytdlp: str) -> str:
+    """yt-dlp is there but the system refuses to run it, or it has just gone."""
+    if Path(ytdlp).parent == cache_dir() / "bin":
+        return f"yt-dlp won't start. Delete {ytdlp} and run anansi again; it downloads a new copy"
+    return f"yt-dlp won't start ({ytdlp}). Remove it and install it again: {install_hint('yt-dlp')}"
+
+
 def make_folder(path: Path) -> None:
     try:
         path.mkdir(parents=True, exist_ok=True)
     except OSError:
-        why = ("that is a file, not a folder" if path.is_file()
+        why = ("that is a file, not a folder" if os.path.isfile(path)
                else "the folder can't be made there")
         raise RuntimeError(f"can't save into {path}: {why}. Choose another folder.") from None
 
@@ -257,7 +264,7 @@ def ensure_ytdlp(log=print) -> str:
     local = cache_dir() / "bin" / ("yt-dlp.exe" if sys.platform.startswith("win") else "yt-dlp")
     if local.is_file():
         return str(local)
-    local.parent.mkdir(parents=True, exist_ok=True)
+    make_folder(local.parent)
     url = f"https://github.com/yt-dlp/yt-dlp/releases/latest/download/{ytdlp_asset()}"
     log(f"yt-dlp not found — downloading {url}")
     tmp = local.with_suffix(".part")
@@ -310,7 +317,7 @@ def fetch_document(ytdlp: str, vid: str) -> str:
     """Fetch one video's metadata + English subtitles and compose its document.
     Raises RuntimeError with a human-readable reason on failure."""
     work_root = cache_dir() / "work"
-    work_root.mkdir(parents=True, exist_ok=True)
+    make_folder(work_root)
     workdir = Path(tempfile.mkdtemp(prefix=f"{vid}-", dir=work_root))
     try:
         cmd = [ytdlp, f"https://www.youtube.com/watch?v={vid}",
@@ -324,6 +331,8 @@ def fetch_document(ytdlp: str, vid: str) -> str:
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         except subprocess.TimeoutExpired:
             raise RuntimeError("timed out") from None
+        except OSError:
+            raise RuntimeError(cannot_start(ytdlp)) from None
         info_path = workdir / f"{vid}.info.json"
         if not info_path.is_file():
             raise RuntimeError(classify_stderr(r.stderr))
@@ -373,7 +382,9 @@ def download_media(ytdlp: str, vid: str, kind: str, outdir: Path, on_progress=No
     if kind == "video" and not ffmpeg and "Requested format is not available" in err:
         # YouTube mostly serves separate video/audio streams now; joining
         # them needs ffmpeg.
-        msg = f"video needs ffmpeg — {install_hint('ffmpeg')}. No restart needed"
+        after = ("Then start anansi again from a new window" if sys.platform.startswith("win")
+                 else "No restart needed")  # winget adds a folder to PATH, which a running program doesn't see
+        msg = f"video needs ffmpeg — {install_hint('ffmpeg')}. {after}"
     raise RuntimeError(msg)
 
 
@@ -394,8 +405,8 @@ def _download_once(ytdlp: str, vid: str, kind: str, outdir: Path, ffmpeg: bool, 
     try:
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              text=True, encoding="utf-8", errors="replace")
-    except OSError as e:
-        return None, str(e)
+    except OSError:
+        raise RuntimeError(cannot_start(ytdlp)) from None
     err_chunks: list[str] = []
     t = threading.Thread(target=lambda: err_chunks.append(p.stderr.read()), daemon=True)
     t.start()
@@ -615,13 +626,23 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def default_port() -> int:
-    return int(os.environ.get("ANANSI_PORT", DEFAULT_PORT))
+    port = os.environ.get("ANANSI_PORT", "")
+    if port and not port.isdecimal():
+        print(f"ANANSI_PORT is {port!r}, which is not a number. Using {DEFAULT_PORT}.", file=sys.stderr)
+        return DEFAULT_PORT
+    return int(port or DEFAULT_PORT)
+
+
+class WebServer(ThreadingHTTPServer):
+    # Windows lets a second server share the port and gives the requests to
+    # either one, so there the port must not be reusable.
+    allow_reuse_address = os.name != "nt"
 
 
 def serve(port: int, open_browser: bool = True) -> int:
     url = f"http://localhost:{port}"
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        server = WebServer(("127.0.0.1", port), Handler)
     except OSError:
         # Most likely already running (e.g. the LaunchAgent) — just open it.
         print(f"port {port} busy — anansi web is probably already running at {url}")

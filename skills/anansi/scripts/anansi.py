@@ -51,9 +51,9 @@ def read_links_file(file: str) -> str:
     p = Path(file)
     try:
         raw = p.read_bytes()
-    except OSError:
-        why = ("that is a folder" if p.is_dir()
-               else "there is no file with that name" if not p.exists()
+    except OSError as e:  # os.path.isdir, unlike Path.is_dir, never raises
+        why = ("that is a folder" if os.path.isdir(p)
+               else "there is no file with that name" if isinstance(e, FileNotFoundError)
                else "this account isn't allowed to open it, or another program holds it")
         raise RuntimeError(f"can't read {file}: {why}. Check the path, or paste the links instead.") from None
     # Windows PowerShell's ">" writes UTF-16 with a byte order mark.
@@ -155,8 +155,14 @@ def cmd_fetch(a) -> int:
         core.make_folder(out)
         for r in ok:
             p = out / f"{safe_filename(r['title'] or r['id'])} [{r['id']}].txt"
-            p.write_text(r["document"], encoding="utf-8")
+            try:
+                p.write_text(r["document"], encoding="utf-8")
+            except OSError:
+                r.update(status="error", error=f"fetched, but can't write {p}: another program may have it open, "
+                                               "or this account may not write in that folder")
+                continue
             r["path"] = str(p)
+        ok = [r for r in ok if r["status"] == "ok"]
     merged = "\n".join(r["document"] for r in ok)
     if a.clipboard and ok:
         if not copy_to_clipboard(merged):
@@ -190,6 +196,8 @@ def cmd_search(a) -> int:
     except subprocess.TimeoutExpired:
         raise RuntimeError("YouTube did not answer the search within two minutes. "
                            "Check the connection and try again.") from None
+    except OSError:
+        raise RuntimeError(core.cannot_start(yt)) from None
     if r.returncode != 0:
         err(core.classify_stderr(r.stderr))
         return 1
@@ -349,13 +357,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")  # titles with emoji on Windows consoles
-        sys.stderr.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")  # titles with emoji on Windows consoles
+        sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
     a = build_parser().parse_args(argv)
     try:
         return a.func(a)
     except (RuntimeError, LookupError) as e:  # yt-dlp bootstrap failed, no browser session
         err(f"error: {e}")
+        return 1
+    except OSError as e:
+        where = f" ({e.filename})" if e.filename else ""
+        err(f"error: the computer refused something anansi needs: {e.strerror or e}{where}")
         return 1
     except KeyboardInterrupt:
         return 130
