@@ -4,6 +4,7 @@ Run:  python3 -m unittest discover -s tests
 """
 
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -40,6 +41,21 @@ class ExtractIds(unittest.TestCase):
                 "https://www.youtube-nocookie.com/embed/ccccccccccc")
         self.assertEqual(s.extract_video_ids(text),
                          ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"])
+
+    def test_repeated_watch_links_stay_fast(self):
+        # Quadratic matching needs about 3 s of CPU for this 200 KB; linear
+        # needs under 0.1 s. The size is fixed, so a slow pattern fails
+        # the test instead of hanging it.
+        text = "youtube.com/watch?" * 11_000 + " https://youtu.be/abcdefghijk"
+        start = time.process_time()
+        ids = s.extract_video_ids(text)
+        spent = time.process_time() - start
+        self.assertEqual(ids, ["abcdefghijk"])
+        self.assertLess(spent, 1.0)
+
+    def test_v_after_long_parameters(self):
+        text = "https://www.youtube.com/watch?pp=" + "x" * 1900 + "&v=aaaaaaaaaaa"
+        self.assertEqual(s.extract_video_ids(text), ["aaaaaaaaaaa"])
 
 
 class Json3(unittest.TestCase):

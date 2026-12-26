@@ -43,9 +43,11 @@ FORMAT_SINGLE = "best[ext=mp4]/best"
 FORMAT_AUDIO = "bestaudio[ext=m4a]/bestaudio"  # no ffmpeg needed
 
 # Only YouTube hosts count: /live/ or /embed/ on another site is not a video.
+# The parameters before v= are capped at 2000 characters: without a cap, text
+# that repeats "youtube.com/watch?" takes quadratic time.
 ID_RE = re.compile(
     r"(?<![\w-])(?:youtu\.be/"
-    r"|youtube(?:-nocookie)?\.com/(?:watch\?(?:[^\s#]*&)?v=|embed/|shorts/|live/))"
+    r"|youtube(?:-nocookie)?\.com/(?:watch\?(?:[^\s#]{0,2000}&)?v=|embed/|shorts/|live/))"
     r"([A-Za-z0-9_-]{11})")
 VALID_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 # Original English tracks only: "en.*" also matches dozens of
