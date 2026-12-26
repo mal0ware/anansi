@@ -178,10 +178,15 @@ def parse_header(document: str) -> dict:
     return fields
 
 
+# yt-dlp's words when it is the computer that refuses, on its own error lines only: a warning can say them too.
+FILE_REFUSED = re.compile(r"^ERROR:.*(unable to (open for writing|write data|rename file)"
+                          r"|\[Errno (13|30)\]|\[WinError (5|32)\])", re.I | re.M)
+
+
 def classify_stderr(e: str) -> str:
     if "No space left on device" in e:
         return "the disk is full. Free some space and try again"
-    if "unable to open for writing" in e or "unable to write data" in e:
+    if FILE_REFUSED.search(e):
         return ("the file can't be written. Another program may have it open, or this account may not write in "
                 "that folder. Try again, or choose another folder")
     if "HTTP Error 429" in e or "Too Many Requests" in e:
@@ -745,15 +750,31 @@ class WebServer(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"
 
 
+PORT_REFUSED = 3
+
+
+def port_refused(port: int) -> bool:
+    """The computer does not give us this port, and nothing is running on it either."""
+    try:
+        WebServer(("127.0.0.1", port), Handler).server_close()
+        return False
+    except OSError:
+        return not answers(port)
+
+
+def refused_message(port: int) -> str:
+    return (f"port {port} can't be used: nothing answers there, and the computer refuses it to this account. "
+            f"Choose another one, such as --port {DEFAULT_PORT + 1}")
+
+
 def serve(port: int, open_browser: bool = True) -> int:
     url = f"http://localhost:{port}"
     try:
         server = WebServer(("127.0.0.1", port), Handler)
     except OSError:
         if not answers(port):
-            print(f"error: port {port} can't be used: nothing answers there, and the computer refuses it to this "
-                  f"account. Choose another one, such as --port {DEFAULT_PORT + 1}", file=sys.stderr)
-            return 1
+            print(f"error: {refused_message(port)}", file=sys.stderr)
+            return PORT_REFUSED
         # Most likely already running (e.g. the LaunchAgent) — just open it.
         print(f"port {port} busy — anansi web is probably already running at {url}")
         if open_browser:
@@ -795,7 +816,10 @@ def main() -> int:
     ap.add_argument("--port", type=port, default=default_port())
     ap.add_argument("--no-open", action="store_true", help="don't open the browser")
     args = ap.parse_args()
-    return serve(args.port, not args.no_open)
+    code = serve(args.port, not args.no_open)
+    # The macOS login agent runs this file and starts it again after any other code than 0.
+    # A refused port stays refused, so that would never end.
+    return 0 if code == PORT_REFUSED else code
 
 
 if __name__ == "__main__":

@@ -429,7 +429,13 @@ class ClearErrors(unittest.TestCase):
         with mock.patch.object(core, "WebServer", side_effect=PermissionError(13, "Permission denied")), \
                 mock.patch.object(core.webbrowser, "open", side_effect=AssertionError("opened a page")), \
                 redirect_stdout(out), redirect_stderr(errs):
-            self.assertEqual(core.serve(port), 1)
+            self.assertEqual(core.serve(port), core.PORT_REFUSED)
+            with mock.patch.object(core.sys, "argv", ["server.py", "--no-open", "--port", str(port)]):
+                self.assertEqual(core.main(), 0)  # or the macOS login agent starts it again for ever
+            with mock.patch.object(anansi.sys, "platform", "darwin"), \
+                    mock.patch.object(anansi.os, "getuid", return_value=501, create=True), \
+                    mock.patch.object(anansi.subprocess, "run", side_effect=AssertionError("installed")):
+                self.assertEqual(anansi.main(["web", "install", "--port", str(port)]), core.PORT_REFUSED)
         self.assertNotIn("already running", out.getvalue() + errs.getvalue())
         self.assertIn(f"port {port}", errs.getvalue())
         self.assertIn("--port", errs.getvalue())
@@ -443,11 +449,15 @@ class ClearErrors(unittest.TestCase):
 
     def test_file_that_cannot_be_written_is_no_network_error(self):
         for said in ("unable to open for writing: [Errno 13] Permission denied: 'a.mp4.part'",
-                     "unable to write data: [Errno 5] Input/output error"):
+                     "unable to write data: [Errno 5] Input/output error",
+                     "Unable to rename file: [WinError 32] The process cannot access the file",
+                     "Unable to download video: [Errno 13] Permission denied: 'a.mp4'"):
             why = core.classify_stderr(f"ERROR: {said}\n")
             self.assertNotIn("network", why)
             self.assertNotIn("Errno", why)
             self.assertIn("folder", why)
+        self.assertIn("429", core.classify_stderr(
+            "WARNING: cache: [Errno 13] Permission denied\nERROR: HTTP Error 429: Too Many Requests\n"))
 
     def test_output_closed_early_is_quiet(self):  # anansi fetch ... --stdout | head
         for lines in (1, 3000):  # noticed only at the last flush, and in the middle

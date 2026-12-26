@@ -275,6 +275,9 @@ def cmd_web(a) -> int:
         return 2
     plist = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
     domain = f"gui/{os.getuid()}"
+    if a.action == "install" and core.port_refused(a.port):
+        err(f"error: {core.refused_message(a.port)}")
+        return core.PORT_REFUSED
     subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
     if a.action == "uninstall":
         plist.unlink(missing_ok=True)
