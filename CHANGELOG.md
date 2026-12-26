@@ -1,6 +1,6 @@
-# anansi 1.0.2 (draft)
+# anansi 1.1.0 (draft)
 
-Draft release notes for the next release after 1.0.1. Nothing is tagged or released yet, and the version number is Mal's call: 1.0.2 is only a placeholder.
+Draft release notes for the next release after 1.0.1. Nothing is tagged or released yet.
 
 ### What anansi does
 
