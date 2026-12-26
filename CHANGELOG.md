@@ -1,6 +1,6 @@
-# anansi 1.1.0 (draft)
+# anansi 1.1.0
 
-Draft release notes for the next release after 1.0.1. Nothing is tagged or released yet.
+Released 26 December 2026. The version before it was 1.0.1.
 
 ### What anansi does
 
