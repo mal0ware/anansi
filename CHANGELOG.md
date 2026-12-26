@@ -37,6 +37,12 @@ Transcripts use English caption tracks only (`en`, `en-orig`, `en-US`, `en-GB`).
 - A links file saved by Windows PowerShell's `>` (UTF-16) was read as having no links.
 - Install advice was always Homebrew's. On Windows it now names the `winget` command, and on Linux the package manager.
 - `--from-browser` and the web page's tab button crashed or failed on Windows while the browser was open, because Chromium locks its live session file there. The previous session file is now read instead, with a note saying what time it is from. If there is none, the error says to close the browser or paste the links.
+- On Linux with an ARM processor, anansi downloaded the yt-dlp for Intel and AMD, which can't start there.
+- A download that couldn't write its file was reported as a network error.
+- `anansi web` on a port the account may not use, such as 80, said it was already running. It now says to choose another port.
+- `anansi ... | head` ended with an error message.
+- A `--file` path that can't exist was reported as one you may not open.
+- After an update, the web page could show "undefined" for the ffmpeg advice until the server was restarted.
 - Text is only read as a video link when it points at a YouTube host. `https://example.com/live/dashboard-overview` used to count as a video, which mattered for `--from-browser`. A lone `v=<id>` still counts, because the web page sends ids that way.
 
 ### What is tested

@@ -48,13 +48,16 @@ def ytdlp() -> str:
 
 # ─── Input & output helpers ─────────────────────────────────────────────────
 
+NO_SUCH_NAME = (errno.ENOENT, errno.EINVAL, errno.ENAMETOOLONG, errno.ENOTDIR)
+
+
 def read_links_file(file: str) -> str:
     p = Path(file)
     try:
         raw = p.read_bytes()
     except OSError as e:  # os.path.isdir, unlike Path.is_dir, never raises
         why = ("that is a folder" if os.path.isdir(p)
-               else "there is no file with that name" if isinstance(e, FileNotFoundError) or e.errno == errno.EINVAL
+               else "there is no file with that name" if e.errno in NO_SUCH_NAME
                else "this account isn't allowed to open it, or another program holds it")
         raise RuntimeError(f"can't read {file}: {why}. Check the path, or paste the links instead.") from None
     # Windows PowerShell's ">" writes UTF-16 with a byte order mark.
@@ -369,12 +372,23 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+def output_closed(e: Exception) -> bool:
+    """The program that read our output has ended. Windows calls that "invalid argument"."""
+    return isinstance(e, BrokenPipeError) or (
+        os.name == "nt" and isinstance(e, OSError) and e.errno == errno.EINVAL and not e.filename)
+
+
 def main(argv: list[str] | None = None) -> int:
     core.use_utf8()
     a = build_parser().parse_args(argv)
     try:
-        return a.func(a)
+        code = a.func(a)
+        sys.stdout.flush()  # here, where an output that closed early can still be caught
+        return code
     except (RuntimeError, LookupError, OSError) as e:  # yt-dlp bootstrap failed, no browser session
+        if output_closed(e):  # anansi ... | head
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # or Python complains as it exits
+            return 1
         err(f"error: {core.plain_error(e)}")
         return 1
     except KeyboardInterrupt:

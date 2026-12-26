@@ -15,8 +15,10 @@ import argparse
 import errno
 import json
 import os
+import platform
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -179,6 +181,9 @@ def parse_header(document: str) -> dict:
 def classify_stderr(e: str) -> str:
     if "No space left on device" in e:
         return "the disk is full. Free some space and try again"
+    if "unable to open for writing" in e or "unable to write data" in e:
+        return ("the file can't be written. Another program may have it open, or this account may not write in "
+                "that folder. Try again, or choose another folder")
     if "HTTP Error 429" in e or "Too Many Requests" in e:
         return "rate-limited by YouTube (429) — switch network or wait"
     if "HTTP Error 403" in e:
@@ -309,7 +314,12 @@ def ytdlp_asset() -> str:
         return "yt-dlp_macos"
     if sys.platform.startswith("win"):
         return "yt-dlp.exe"
-    return "yt-dlp_linux"
+    machine = platform.machine().lower()
+    if machine in ("x86_64", "amd64"):
+        return "yt-dlp_linux"
+    if machine in ("aarch64", "arm64"):
+        return "yt-dlp_linux_aarch64"
+    return "yt-dlp"  # no build for this processor: the one that runs on the installed Python
 
 
 def ensure_ytdlp(log=print) -> str:
@@ -721,6 +731,14 @@ def default_port() -> int:
         return DEFAULT_PORT
 
 
+def answers(port: int) -> bool:
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=2).close()
+        return True
+    except OSError:
+        return False
+
+
 class WebServer(ThreadingHTTPServer):
     # Windows lets a second server share the port and gives the requests to
     # either one, so there the port must not be reusable.
@@ -732,6 +750,10 @@ def serve(port: int, open_browser: bool = True) -> int:
     try:
         server = WebServer(("127.0.0.1", port), Handler)
     except OSError:
+        if not answers(port):
+            print(f"error: port {port} can't be used: nothing answers there, and the computer refuses it to this "
+                  f"account. Choose another one, such as --port {DEFAULT_PORT + 1}", file=sys.stderr)
+            return 1
         # Most likely already running (e.g. the LaunchAgent) — just open it.
         print(f"port {port} busy — anansi web is probably already running at {url}")
         if open_browser:

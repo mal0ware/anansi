@@ -218,7 +218,7 @@ async function poll() {
   try {
     const s = await api(`/api/status?ids=${ids.join(",")}`);
     ffmpeg = s.ffmpeg;
-    ffmpegHint = s.ffmpeg_hint;
+    ffmpegHint = s.ffmpeg_hint || "install ffmpeg"; // a server from before an update sends none
     for (const v of s.videos) videos[v.id] = v;
     downloads = s.downloads;
   } catch { /* server restarting — keep last view, retry */ }

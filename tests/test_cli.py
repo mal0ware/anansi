@@ -4,6 +4,7 @@ Run:  python3 -m unittest discover -s tests
 """
 
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -419,6 +420,56 @@ class ClearErrors(unittest.TestCase):
         finally:
             first.server_close()
         self.assertIn("busy", out.getvalue())
+
+    def test_port_this_account_may_not_use(self):  # such as 80 on Linux: nothing runs there, so nothing is "busy"
+        free = core.ThreadingHTTPServer(("127.0.0.1", 0), core.Handler)
+        port = free.server_address[1]
+        free.server_close()
+        out, errs = io.StringIO(), io.StringIO()
+        with mock.patch.object(core, "WebServer", side_effect=PermissionError(13, "Permission denied")), \
+                mock.patch.object(core.webbrowser, "open", side_effect=AssertionError("opened a page")), \
+                redirect_stdout(out), redirect_stderr(errs):
+            self.assertEqual(core.serve(port), 1)
+        self.assertNotIn("already running", out.getvalue() + errs.getvalue())
+        self.assertIn(f"port {port}", errs.getvalue())
+        self.assertIn("--port", errs.getvalue())
+
+    def test_each_kind_of_linux_gets_a_ytdlp_it_can_run(self):
+        for machine, want in (("x86_64", "yt-dlp_linux"), ("aarch64", "yt-dlp_linux_aarch64"),
+                              ("arm64", "yt-dlp_linux_aarch64"), ("armv7l", "yt-dlp"), ("riscv64", "yt-dlp")):
+            with mock.patch.object(core.sys, "platform", "linux"), \
+                    mock.patch("platform.machine", return_value=machine):
+                self.assertEqual(core.ytdlp_asset(), want, machine)
+
+    def test_file_that_cannot_be_written_is_no_network_error(self):
+        for said in ("unable to open for writing: [Errno 13] Permission denied: 'a.mp4.part'",
+                     "unable to write data: [Errno 5] Input/output error"):
+            why = core.classify_stderr(f"ERROR: {said}\n")
+            self.assertNotIn("network", why)
+            self.assertNotIn("Errno", why)
+            self.assertIn("folder", why)
+
+    def test_output_closed_early_is_quiet(self):  # anansi fetch ... --stdout | head
+        for lines in (1, 3000):  # noticed only at the last flush, and in the middle
+            reader, writer = os.pipe()
+            os.close(reader)
+            errs = io.StringIO()
+            with open(writer, "w", encoding="utf-8") as pipe, redirect_stdout(pipe), redirect_stderr(errs), \
+                    mock.patch.object(anansi, "cmd_doctor", side_effect=lambda a: print("x" * 200 * lines) or 0):
+                self.assertEqual(anansi.main(["doctor"]), 1)
+            self.assertEqual(errs.getvalue(), "")
+
+    def test_links_file_with_a_name_that_cannot_exist(self):
+        import errno
+        for number in (errno.ENAMETOOLONG, errno.ENOTDIR):
+            with mock.patch.object(Path, "read_bytes", side_effect=OSError(number, "refused")):
+                code, text = self.run_cli("fetch", "--file", "links.txt/more.txt")
+            self.assertEqual(code, 1)
+            self.assertIn("there is no file with that name", text)
+
+    def test_page_from_a_newer_version_than_the_running_server(self):
+        page = (Path(core.__file__).parent / "index.html").read_text(encoding="utf-8")
+        self.assertIn('ffmpegHint = s.ffmpeg_hint || "', page.replace("\n", " "), "an old server sends no hint")
 
     def test_daily_update_that_hangs_is_quiet(self):
         with tempfile.TemporaryDirectory() as d, \
