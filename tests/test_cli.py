@@ -451,6 +451,7 @@ class ClearErrors(unittest.TestCase):
         for said in ("unable to open for writing: [Errno 13] Permission denied: 'a.mp4.part'",
                      "unable to write data: [Errno 5] Input/output error",
                      "Unable to rename file: [WinError 32] The process cannot access the file",
+                     "Unable to rename file: [Errno 5] Input/output error",
                      "Unable to download video: [Errno 13] Permission denied: 'a.mp4'"):
             why = core.classify_stderr(f"ERROR: {said}\n")
             self.assertNotIn("network", why)
